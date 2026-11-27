@@ -5,6 +5,7 @@ import { join } from 'path';
 import { AccountsModule } from './accounts/accounts.module';
 import { AssignmentsModule } from './assignments/assignments.module';
 import { AuthModule } from './auth/auth.module';
+import { DashboardsModule } from './dashboards/dashboards.module';
 import { HealthModule } from './health/health.module';
 import { PeriodsModule } from './periods/periods.module';
 import { StudentHistoryModule } from './student-history/student-history.module';
@@ -35,6 +36,7 @@ import { UsersModule } from './users/users.module';
     AssignmentsModule,
     TutoriasModule,
     StudentHistoryModule,
+    DashboardsModule,
   ],
 })
 export class AppModule {}
