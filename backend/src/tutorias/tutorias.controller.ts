@@ -4,6 +4,7 @@ import {
   Catch,
   Controller,
   ExceptionFilter,
+  Get,
   HttpStatus,
   NotFoundException,
   Param,
@@ -12,6 +13,7 @@ import {
   Post,
   PayloadTooLargeException,
   Req,
+  StreamableFile,
   UploadedFile,
   UseFilters,
   UseInterceptors,
@@ -59,6 +61,17 @@ export class TutoriasController {
     @Body() body: UpdateTutoriaDto,
   ): Promise<TutoriaResponse> {
     return toTutoriaResponse(await this.tutorias.update(request.user.id, id, body));
+  }
+
+  /** Descarga el PDF; solo el docente dueño o el alumno dueño de la tutoría (ver TutoriasService.readPdf). */
+  @Get(':id/pdf')
+  @Roles(UserRole.DOCENTE, UserRole.ALUMNO)
+  async downloadPdf(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe({ exceptionFactory: () => new NotFoundException(TUTORIA_NO_ENCONTRADA) })) id: string,
+  ): Promise<StreamableFile> {
+    const content = await this.tutorias.readPdf(request.user.id, id);
+    return new StreamableFile(content, { type: 'application/pdf' });
   }
 
   @Post(':id/pdf')

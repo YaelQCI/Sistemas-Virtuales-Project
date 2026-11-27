@@ -42,3 +42,31 @@ export async function obtenerHistorial(): Promise<ResultadoHistorial> {
   }
   return { ok: true, historial: body as HistorialAlumno };
 }
+
+export type ResultadoDescarga = { ok: true; blob: Blob } | { ok: false; mensaje: string };
+
+/**
+ * Descarga el PDF de una tutoría con el token de sesión en la cabecera. Un enlace
+ * directo (<a href>) no envía el token, así que la API respondería 401.
+ */
+export async function descargarPdf(pdfUrl: string): Promise<ResultadoDescarga> {
+  const token = obtenerAccessToken();
+  if (!token) {
+    return { ok: false, mensaje: MENSAJE_SIN_SESION };
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${pdfUrl}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    return { ok: false, mensaje: MENSAJE_SIN_CONEXION };
+  }
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    return { ok: false, mensaje: extraerMensaje(body) || MENSAJE_GENERICO };
+  }
+  return { ok: true, blob: await response.blob() };
+}

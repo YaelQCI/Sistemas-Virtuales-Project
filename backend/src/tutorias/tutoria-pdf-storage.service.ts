@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
-import { mkdir, rm, writeFile } from 'fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'fs/promises';
 import { dirname, join, resolve } from 'path';
 
 const DEFAULT_STORAGE_PATH = './storage';
@@ -21,6 +21,16 @@ export class TutoriaPdfStorage {
     await mkdir(dirname(absolute), { recursive: true });
     await writeFile(absolute, content);
     return reference;
+  }
+
+  /** Lee un archivo guardado; devuelve null si la referencia ya no existe en disco. */
+  async read(reference: string): Promise<Buffer | null> {
+    try {
+      return await readFile(this.resolveReference(reference));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      throw error;
+    }
   }
 
   /** Elimina un archivo guardado. Ignora referencias vacías o ya inexistentes. */

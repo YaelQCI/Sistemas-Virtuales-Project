@@ -203,4 +203,32 @@ describe('Historial del alumno (e2e, API HTTP + PostgreSQL real)', () => {
     expect(response.body.tutorias).toHaveLength(1);
     expect(response.body.avance.contactosCompletados).toBe(1);
   });
+  it('una tutoría con PDF muestra pdfUrl no nulo y el alumno descarga el archivo desde esa ruta', async () => {
+    const { admin, docente, alumno, alumnoId, docenteId } = await seedPeople();
+    const periodId = await crearPeriodo(admin);
+    await asignar(admin, { periodId, studentId: alumnoId, teacherId: docenteId });
+    const creada = await registrar(docente, tutoriaValida(periodId, alumnoId, { contactNumber: 1 }));
+    const contenido = Buffer.from('%PDF-1.4\nformato firmado\n%%EOF\n');
+    await http()
+      .post(`/tutorias/${creada.body.id}/pdf`)
+      .set('Authorization', `Bearer ${docente}`)
+      .attach('file', contenido, { filename: 'formato.pdf', contentType: 'application/pdf' });
+
+    const historial = await consultarHistorial(alumno, `?periodId=${periodId}`);
+    const pdfUrl = historial.body.tutorias[0].pdfUrl as string | null;
+    expect(pdfUrl).toBe(`/tutorias/${creada.body.id}/pdf`);
+
+    const descarga = await http()
+      .get(pdfUrl as string)
+      .set('Authorization', `Bearer ${alumno}`)
+      .buffer(true)
+      .parse((res, callback) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => callback(null, Buffer.concat(chunks)));
+      });
+    expect(descarga.status).toBe(200);
+    expect(descarga.headers['content-type']).toMatch(/^application\/pdf/);
+    expect(Buffer.from(descarga.body as Buffer)).toEqual(contenido);
+  });
 });

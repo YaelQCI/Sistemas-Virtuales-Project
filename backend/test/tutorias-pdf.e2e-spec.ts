@@ -1,5 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'fs';
-import { tmpdir } from 'os';
+import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
@@ -13,23 +12,14 @@ const TUTORIA_INEXISTENTE = '00000000-0000-4000-8000-000000000000';
 describe('Adjunto PDF a tutorías (e2e, API HTTP + PostgreSQL real)', () => {
   let testApp: TestApp;
   let storageDir: string;
-  let previousStoragePath: string | undefined;
 
   beforeEach(async () => {
-    storageDir = mkdtempSync(join(tmpdir(), 'tutorias-pdf-'));
-    previousStoragePath = process.env.FILE_STORAGE_PATH;
-    process.env.FILE_STORAGE_PATH = storageDir;
     testApp = await createTestApp();
+    storageDir = testApp.storageDir;
   });
 
   afterEach(async () => {
     await testApp.close();
-    if (previousStoragePath === undefined) {
-      delete process.env.FILE_STORAGE_PATH;
-    } else {
-      process.env.FILE_STORAGE_PATH = previousStoragePath;
-    }
-    rmSync(storageDir, { recursive: true, force: true });
   });
 
   const http = () => request(testApp.app.getHttpServer());
@@ -204,6 +194,93 @@ describe('Adjunto PDF a tutorías (e2e, API HTTP + PostgreSQL real)', () => {
     expect(response.status).toBe(409);
     expect(response.body.message).toBe('El periodo está cerrado');
     expect(await referenciaGuardada(tutoriaId)).toBeNull();
+  });
+
+  const descargar = (token: string | null, tutoriaId: string) => {
+    const peticion = http().get(`/tutorias/${tutoriaId}/pdf`);
+    if (token) peticion.set('Authorization', `Bearer ${token}`);
+    return peticion.buffer(true).parse((res, callback) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (chunk: Buffer) => chunks.push(chunk));
+      res.on('end', () => {
+        const contenido = Buffer.concat(chunks);
+        // Los errores llegan como JSON; el PDF como binario.
+        const esJson = String(res.headers['content-type'] ?? '').includes('application/json');
+        callback(null, esJson ? JSON.parse(contenido.toString('utf8')) : contenido);
+      });
+    });
+  };
+
+  describe('descarga del PDF (GET /tutorias/:id/pdf)', () => {
+    it('el docente dueño de la tutoría descarga el PDF con Content-Type application/pdf', async () => {
+      const { tokenDocente, tutoriaId } = await prepararTutoria();
+      await adjuntar(tokenDocente, tutoriaId, PDF_CONTENT);
+
+      const response = await descargar(tokenDocente, tutoriaId);
+
+      expect(response.status).toBe(200);
+      expect(response.headers['content-type']).toMatch(/^application\/pdf/);
+      expect(Buffer.from(response.body as Buffer)).toEqual(PDF_CONTENT);
+    });
+
+    it('el alumno dueño de la tutoría descarga su propio PDF', async () => {
+      const { tokenDocente, tutoriaId } = await prepararTutoria();
+      await adjuntar(tokenDocente, tutoriaId, PDF_CONTENT);
+      const tokenAlumno = await tokenFor('alumno@upslp.edu.mx');
+
+      const response = await descargar(tokenAlumno, tutoriaId);
+
+      expect(response.status).toBe(200);
+      expect(response.headers['content-type']).toMatch(/^application\/pdf/);
+      expect(Buffer.from(response.body as Buffer)).toEqual(PDF_CONTENT);
+    });
+
+    it('un docente que no registró la tutoría recibe 403', async () => {
+      const { tokenDocente, tutoriaId } = await prepararTutoria();
+      await adjuntar(tokenDocente, tutoriaId, PDF_CONTENT);
+      const tokenOtro = await tokenFor('docente-b@upslp.edu.mx');
+
+      const response = await descargar(tokenOtro, tutoriaId);
+
+      expect(response.status).toBe(403);
+    });
+
+    it('un alumno ajeno recibe 403 aunque la tutoría tenga PDF', async () => {
+      const { tokenDocente, tutoriaId } = await prepararTutoria();
+      await adjuntar(tokenDocente, tutoriaId, PDF_CONTENT);
+      await testApp.seed({ email: 'alumno-dos@upslp.edu.mx', password: PASSWORD, role: UserRole.ALUMNO });
+      const tokenOtroAlumno = await tokenFor('alumno-dos@upslp.edu.mx');
+
+      const response = await descargar(tokenOtroAlumno, tutoriaId);
+
+      expect(response.status).toBe(403);
+    });
+
+    it('el admin recibe 403 y una petición sin sesión recibe 401', async () => {
+      const { admin, tokenDocente, tutoriaId } = await prepararTutoria();
+      await adjuntar(tokenDocente, tutoriaId, PDF_CONTENT);
+
+      expect((await descargar(admin, tutoriaId)).status).toBe(403);
+      expect((await descargar(null, tutoriaId)).status).toBe(401);
+    });
+
+    it('responde 404 con mensaje en español si la tutoría no existe', async () => {
+      const { tokenDocente } = await prepararTutoria();
+
+      const response = await descargar(tokenDocente, TUTORIA_INEXISTENTE);
+
+      expect(response.status).toBe(404);
+      expect(response.body.message).toBe('Tutoría no encontrada');
+    });
+
+    it('responde 404 con mensaje en español si la tutoría no tiene PDF', async () => {
+      const { tokenDocente, tutoriaId } = await prepararTutoria();
+
+      const response = await descargar(tokenDocente, tutoriaId);
+
+      expect(response.status).toBe(404);
+      expect(response.body.message).toBe('La tutoría no tiene PDF adjunto');
+    });
   });
 
   it('el admin y el alumno no pueden adjuntar PDF', async () => {

@@ -2,13 +2,34 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { HistorialAlumno, obtenerHistorial } from '../lib/historial';
+import { HistorialAlumno, TutoriaHistorial, descargarPdf, obtenerHistorial } from '../lib/historial';
 
 const SIN_PDF = 'Sin PDF adjunto';
 
 export default function HistorialPage() {
   const [historial, setHistorial] = useState<HistorialAlumno | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [descargando, setDescargando] = useState<string | null>(null);
+
+  async function handleDescargar(tutoria: TutoriaHistorial) {
+    if (!tutoria.pdfUrl) return;
+    setError(null);
+    setDescargando(tutoria.id);
+    const resultado = await descargarPdf(tutoria.pdfUrl);
+    setDescargando(null);
+    if (!resultado.ok) {
+      setError(resultado.mensaje);
+      return;
+    }
+    const url = URL.createObjectURL(resultado.blob);
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = `tutoria-contacto-${tutoria.contactNumber}.pdf`;
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   useEffect(() => {
     obtenerHistorial().then((resultado) => {
@@ -51,7 +72,17 @@ export default function HistorialPage() {
                     </p>
                     <p>Tema: {tutoria.topic}</p>
                     <p>Resumen: {tutoria.summary}</p>
-                    <p>{tutoria.pdfUrl ? <a href={tutoria.pdfUrl}>Ver PDF</a> : SIN_PDF}</p>
+                    {tutoria.pdfUrl ? (
+                      <button
+                        type="button"
+                        onClick={() => handleDescargar(tutoria)}
+                        disabled={descargando === tutoria.id}
+                      >
+                        {descargando === tutoria.id ? 'Descargando…' : 'Descargar PDF'}
+                      </button>
+                    ) : (
+                      <p>{SIN_PDF}</p>
+                    )}
                   </li>
                 ))}
               </ul>

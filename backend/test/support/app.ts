@@ -1,4 +1,7 @@
 import { INestApplication } from '@nestjs/common';
+import { mkdtempSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../../src/app.module';
@@ -17,6 +20,8 @@ export interface SeedUser {
 
 export interface TestApp {
   app: INestApplication;
+  /** Carpeta temporal donde la app guarda los PDF (FILE_STORAGE_PATH) durante la prueba. */
+  storageDir: string;
   seed: (user: SeedUser) => Promise<string>;
   close: () => Promise<void>;
 }
@@ -30,9 +35,12 @@ export const TEST_JWT_SECRET = 'secreto-de-prueba-largo-y-aleatorio';
  */
 export async function createTestApp(): Promise<TestApp> {
   const adminDatabaseUrl = process.env.DATABASE_URL;
+  const previousStoragePath = process.env.FILE_STORAGE_PATH;
+  const storageDir = mkdtempSync(join(tmpdir(), 'tutorias-e2e-pdf-'));
   const database: CleanDatabase = await createCleanDatabase();
   process.env.DATABASE_URL = database.url;
   process.env.JWT_SECRET = TEST_JWT_SECRET;
+  process.env.FILE_STORAGE_PATH = storageDir;
 
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule],
@@ -44,6 +52,7 @@ export async function createTestApp(): Promise<TestApp> {
 
   return {
     app,
+    storageDir,
     seed: async (user) => {
       const created = await app.get(UsersService).create({
         email: user.email,
@@ -60,6 +69,12 @@ export async function createTestApp(): Promise<TestApp> {
       }
       await database.drop();
       process.env.DATABASE_URL = adminDatabaseUrl;
+      if (previousStoragePath === undefined) {
+        delete process.env.FILE_STORAGE_PATH;
+      } else {
+        process.env.FILE_STORAGE_PATH = previousStoragePath;
+      }
+      rmSync(storageDir, { recursive: true, force: true });
     },
   };
 }

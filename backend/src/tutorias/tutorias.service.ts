@@ -16,6 +16,8 @@ export const CONTACTO_YA_REGISTRADO = 'Ya existe una tutoría con ese contacto p
 export const TUTORIA_NO_ENCONTRADA = 'Tutoría no encontrada';
 export const SOLO_PROPIAS_TUTORIAS = 'Solo puede editar sus propias tutorías';
 export const TUTORIA_AJENA = 'Solo puede adjuntar PDF a sus propias tutorías';
+export const PDF_NO_PERMITIDO = 'No tiene permiso para consultar el PDF de esta tutoría';
+export const PDF_NO_DISPONIBLE = 'La tutoría no tiene PDF adjunto';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -27,6 +29,23 @@ export class TutoriasService {
     @InjectRepository(Assignment) private readonly assignments: Repository<Assignment>,
     private readonly pdfStorage: TutoriaPdfStorage,
   ) {}
+
+  /**
+   * Devuelve el PDF de una tutoría. Solo el docente que la registró y el alumno
+   * dueño de la tutoría pueden leerlo; el admin no pasa por aquí (RolesGuard).
+   */
+  async readPdf(requesterId: string, tutoriaId: string): Promise<Buffer> {
+    const tutoria = await this.tutorias.findOneBy({ id: tutoriaId });
+    if (!tutoria) throw new NotFoundException(TUTORIA_NO_ENCONTRADA);
+    if (tutoria.teacherId !== requesterId && tutoria.studentId !== requesterId) {
+      throw new ForbiddenException(PDF_NO_PERMITIDO);
+    }
+    if (!tutoria.pdfPath) throw new NotFoundException(PDF_NO_DISPONIBLE);
+
+    const content = await this.pdfStorage.read(tutoria.pdfPath);
+    if (!content) throw new NotFoundException(PDF_NO_DISPONIBLE);
+    return content;
+  }
 
   /** Adjunta (o reemplaza) el PDF de una tutoría propia de un periodo abierto. */
   async attachPdf(teacherId: string, tutoriaId: string, file: UploadedPdf | undefined): Promise<Tutoria> {
