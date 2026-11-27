@@ -23,7 +23,7 @@ Variables de entorno (`backend/.env`, ver `backend/.env.example`):
 | Variable           | Descripción                                                              |
 | ------------------ | ------------------------------------------------------------------------ |
 | `DATABASE_URL`     | URL de PostgreSQL. Las pruebas e2e crean una base limpia en este servidor. |
-| `FILE_STORAGE_PATH`| Ruta donde se guardan los PDF de tutorías (tickets posteriores).         |
+| `FILE_STORAGE_PATH`| Obligatoria. Carpeta donde se guardan los PDF de tutorías; sin ella el backend no arranca. |
 | `JWT_SECRET`       | Secreto para firmar los JWT de acceso (24 h) y renovación (7 días).      |
 | `FRONTEND_ORIGIN`  | Origen del frontend permitido por CORS (por defecto `http://localhost:3000`). |
 | `PORT`             | Puerto HTTP del backend (opcional, 3000 por defecto).                    |
