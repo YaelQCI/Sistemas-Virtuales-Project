@@ -67,5 +67,123 @@ describe('Asignaciones por periodo (e2e, API HTTP + PostgreSQL real)', () => {
         teacherId: docenteA,
       });
     });
+
+    it('no permite asignar un segundo docente al mismo alumno en el mismo periodo', async () => {
+      const { admin, docenteA, docenteB, alumno } = await seedPeople();
+      const periodId = await crearPeriodo(admin);
+      await asignar(admin, { periodId, studentId: alumno, teacherId: docenteA });
+
+      const segundo = await asignar(admin, { periodId, studentId: alumno, teacherId: docenteB });
+      const lista = await listar(admin, { periodId });
+
+      expect(segundo.status).toBe(409);
+      expect(segundo.body.message).toBe('El alumno ya tiene un docente asignado en este periodo');
+      expect(lista.body).toEqual([expect.objectContaining({ studentId: alumno, teacherId: docenteA })]);
+    });
+
+    it('rechaza asignar en un periodo cerrado', async () => {
+      const { admin, docenteA, alumno } = await seedPeople();
+      const periodId = await crearPeriodo(admin);
+      await http().post(`/periods/${periodId}/close`).set('Authorization', `Bearer ${admin}`);
+
+      const response = await asignar(admin, { periodId, studentId: alumno, teacherId: docenteA });
+
+      expect(response.status).toBe(409);
+      expect(response.body.message).toBe('El periodo está cerrado');
+    });
+
+    it('rechaza un alumno o docente que no corresponde al rol indicado', async () => {
+      const { admin, docenteA, alumno } = await seedPeople();
+      const periodId = await crearPeriodo(admin);
+
+      const docenteComoAlumno = await asignar(admin, { periodId, studentId: docenteA, teacherId: docenteA });
+      const alumnoComoDocente = await asignar(admin, { periodId, studentId: alumno, teacherId: alumno });
+
+      expect(docenteComoAlumno.status).toBe(400);
+      expect(docenteComoAlumno.body.message).toBe('El alumno no es válido');
+      expect(alumnoComoDocente.status).toBe(400);
+      expect(alumnoComoDocente.body.message).toBe('El docente no es válido');
+    });
+
+    it('un docente o alumno no puede crear asignaciones', async () => {
+      const { admin, docenteA, docenteB, alumno } = await seedPeople();
+      const periodId = await crearPeriodo(admin);
+      const tokenDocente = await tokenFor('docente-a@upslp.edu.mx');
+      const tokenAlumno = await tokenFor('alumno@upslp.edu.mx');
+
+      const porDocente = await asignar(tokenDocente, { periodId, studentId: alumno, teacherId: docenteB });
+      const porAlumno = await asignar(tokenAlumno, { periodId, studentId: alumno, teacherId: docenteA });
+      const lista = await listar(admin, { periodId });
+
+      expect(porDocente.status).toBe(403);
+      expect(porAlumno.status).toBe(403);
+      expect(lista.body).toEqual([]);
+    });
+  });
+
+  describe('reasignación de alumnos', () => {
+    it('un admin reasigna a un alumno a otro docente mientras el periodo está abierto', async () => {
+      const { admin, docenteA, docenteB, alumno } = await seedPeople();
+      const periodId = await crearPeriodo(admin);
+      const created = await asignar(admin, { periodId, studentId: alumno, teacherId: docenteA });
+
+      const response = await http()
+        .patch(`/assignments/${created.body.id}`)
+        .set('Authorization', `Bearer ${admin}`)
+        .send({ teacherId: docenteB });
+      const lista = await listar(admin, { periodId });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ id: created.body.id, periodId, studentId: alumno, teacherId: docenteB });
+      expect(lista.body).toEqual([expect.objectContaining({ studentId: alumno, teacherId: docenteB })]);
+    });
+
+    it('no reasigna una asignación de un periodo cerrado', async () => {
+      const { admin, docenteA, docenteB, alumno } = await seedPeople();
+      const periodId = await crearPeriodo(admin);
+      const created = await asignar(admin, { periodId, studentId: alumno, teacherId: docenteA });
+      await http().post(`/periods/${periodId}/close`).set('Authorization', `Bearer ${admin}`);
+
+      const response = await http()
+        .patch(`/assignments/${created.body.id}`)
+        .set('Authorization', `Bearer ${admin}`)
+        .send({ teacherId: docenteB });
+
+      expect(response.status).toBe(409);
+      expect(response.body.message).toBe('El periodo está cerrado');
+    });
+
+    it('un docente no puede reasignar alumnos', async () => {
+      const { admin, docenteA, docenteB, alumno } = await seedPeople();
+      const periodId = await crearPeriodo(admin);
+      const created = await asignar(admin, { periodId, studentId: alumno, teacherId: docenteA });
+      const tokenDocente = await tokenFor('docente-a@upslp.edu.mx');
+
+      const response = await http()
+        .patch(`/assignments/${created.body.id}`)
+        .set('Authorization', `Bearer ${tokenDocente}`)
+        .send({ teacherId: docenteB });
+      const lista = await listar(admin, { periodId });
+
+      expect(response.status).toBe(403);
+      expect(lista.body).toEqual([expect.objectContaining({ teacherId: docenteA })]);
+    });
+  });
+
+  describe('consulta de asignaciones por periodo', () => {
+    it('un admin filtra las asignaciones de un periodo por docente o por alumno', async () => {
+      const { admin, docenteA, docenteB, alumno, alumnoDos } = await seedPeople();
+      const periodId = await crearPeriodo(admin);
+      await asignar(admin, { periodId, studentId: alumno, teacherId: docenteA });
+      await asignar(admin, { periodId, studentId: alumnoDos, teacherId: docenteB });
+
+      const todas = await listar(admin, { periodId });
+      const porDocente = await listar(admin, { periodId, teacherId: docenteA });
+      const porAlumno = await listar(admin, { periodId, studentId: alumnoDos });
+
+      expect(todas.body).toHaveLength(2);
+      expect(porDocente.body).toEqual([expect.objectContaining({ studentId: alumno, teacherId: docenteA })]);
+      expect(porAlumno.body).toEqual([expect.objectContaining({ studentId: alumnoDos, teacherId: docenteB })]);
+    });
   });
 });
