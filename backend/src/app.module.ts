@@ -7,6 +7,7 @@ import { AssignmentsModule } from './assignments/assignments.module';
 import { AuthModule } from './auth/auth.module';
 import { HealthModule } from './health/health.module';
 import { PeriodsModule } from './periods/periods.module';
+import { StudentHistoryModule } from './student-history/student-history.module';
 import { StudentProfilesModule } from './student-profiles/student-profiles.module';
 import { TutoriasModule } from './tutorias/tutorias.module';
 import { UsersModule } from './users/users.module';
@@ -33,6 +34,7 @@ import { UsersModule } from './users/users.module';
     StudentProfilesModule,
     AssignmentsModule,
     TutoriasModule,
+    StudentHistoryModule,
   ],
 })
 export class AppModule {}
