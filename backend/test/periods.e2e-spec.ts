@@ -76,4 +76,22 @@ describe('Periodos (e2e, API HTTP + PostgreSQL real)', () => {
       expect(response.body.message).toEqual(expect.arrayContaining(['La fecha de inicio no es válida']));
     });
   });
+
+  describe('listado de periodos', () => {
+    it('un admin lista los periodos con su estado, del más reciente al más antiguo', async () => {
+      const adminToken = await tokenFor('admin-lista@upslp.edu.mx', UserRole.ADMIN);
+      const create = (body: object) =>
+        http().post('/periods').set('Authorization', `Bearer ${adminToken}`).send(body);
+      const antiguo = await create({ name: '2026-A', startDate: '2026-01-10', endDate: '2026-06-20' });
+      const reciente = await create({ name: '2026-B', startDate: '2026-08-01', endDate: '2026-12-15' });
+
+      const response = await http().get('/periods').set('Authorization', `Bearer ${adminToken}`);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual([
+        { id: reciente.body.id, name: '2026-B', startDate: '2026-08-01', endDate: '2026-12-15', status: 'abierto' },
+        { id: antiguo.body.id, name: '2026-A', startDate: '2026-01-10', endDate: '2026-06-20', status: 'abierto' },
+      ]);
+    });
+  });
 });

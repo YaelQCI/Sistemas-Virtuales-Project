@@ -20,6 +20,10 @@ function esFechaReal(fecha: string): boolean {
 export class PeriodsService {
   constructor(@InjectRepository(Period) private readonly periods: Repository<Period>) {}
 
+  list(): Promise<Period[]> {
+    return this.periods.find({ order: { startDate: 'DESC' } });
+  }
+
   async create(input: CreatePeriodDto): Promise<Period> {
     const errores: string[] = [];
     if (!esFechaReal(input.startDate)) errores.push(FECHA_NO_VALIDA_INICIO);
