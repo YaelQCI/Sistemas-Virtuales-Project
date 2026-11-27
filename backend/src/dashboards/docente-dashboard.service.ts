@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Assignment } from '../assignments/assignment.entity';
 import { PERIODO_NO_ENCONTRADO } from '../assignments/assignments.service';
 import { Period } from '../periods/period.entity';
@@ -29,7 +29,12 @@ export class DocenteDashboardService {
     if (!period) throw new NotFoundException(PERIODO_NO_ENCONTRADO);
 
     const assignments = await this.assignments.find({ where: { periodId, teacherId } });
-    const tutorias = await this.tutorias.find({ where: { periodId, teacherId } });
+    // Cuentan todas las tutorías del periodo de los alumnos asignados a este docente,
+    // sin importar qué docente las registró (p. ej. tras una reasignación a mitad del periodo).
+    const studentIds = assignments.map((assignment) => assignment.studentId);
+    const tutorias = studentIds.length
+      ? await this.tutorias.find({ where: { periodId, studentId: In(studentIds) } })
+      : [];
 
     const students = await Promise.all(
       assignments.map(async (assignment) => ({

@@ -262,4 +262,65 @@ describe('Dashboard del docente (e2e, API HTTP + PostgreSQL real)', () => {
     expect(response.body.totalHours).toBe(0);
     expect(response.body.averageHoursPerStudent).toBe(0);
   });
+  describe('reasignación de un alumno a mitad del periodo', () => {
+    /**
+     * Ana empieza con docenteA, que registra los contactos 1 y 2; el admin la reasigna
+     * a docenteB; docenteB registra el contacto 3. El avance y las horas de Ana cuentan
+     * para el docente asignado en el periodo, sin importar quién registró cada tutoría.
+     */
+    const prepararReasignacion = async () => {
+      const { admin, docenteA, docenteB, ana } = await seedPeople();
+      const periodId = await crearPeriodo(admin, '2026-A', '2026-08-01', '2026-12-15');
+      const asignacion = await asignar(admin, { periodId, studentId: ana, teacherId: docenteA });
+      const tokenA = await tokenFor('docente-a@upslp.edu.mx');
+      const tokenB = await tokenFor('docente-b@upslp.edu.mx');
+      await registrar(tokenA, { ...tutoria(periodId, ana, 1), date: '2026-08-10', durationMinutes: 45 });
+      await registrar(tokenA, { ...tutoria(periodId, ana, 2), date: '2026-08-20', durationMinutes: 45 });
+
+      await http()
+        .patch(`/assignments/${asignacion.body.id}`)
+        .set('Authorization', `Bearer ${admin}`)
+        .send({ teacherId: docenteB });
+
+      return { periodId, ana, docenteB, tokenA, tokenB };
+    };
+
+    it('el docente nuevo ve el avance del alumno con los contactos registrados por el docente anterior', async () => {
+      const { periodId, ana, tokenB } = await prepararReasignacion();
+
+      const response = await dashboard(tokenB, `?periodId=${periodId}`);
+
+      expect(response.status).toBe(200);
+      expect(response.body.students).toEqual([{ studentId: ana, name: 'Ana', completedContacts: 2 }]);
+      expect(response.body.studentsWithoutTutorias).toEqual([]);
+      expect(response.body.tutoriasPorMes).toEqual([{ month: '2026-08', count: 2 }]);
+      expect(response.body.totalHours).toBe(1.5);
+    });
+
+    it('el docente nuevo suma a las métricas las tutorías que registra después de la reasignación', async () => {
+      const { periodId, ana, tokenB } = await prepararReasignacion();
+      await registrar(tokenB, { ...tutoria(periodId, ana, 3), date: '2026-09-05', durationMinutes: 60 });
+
+      const response = await dashboard(tokenB, `?periodId=${periodId}`);
+
+      expect(response.body.students).toEqual([{ studentId: ana, name: 'Ana', completedContacts: 3 }]);
+      expect(response.body.tutoriasPorMes).toEqual([
+        { month: '2026-08', count: 2 },
+        { month: '2026-09', count: 1 },
+      ]);
+      expect(response.body.totalHours).toBe(2.5);
+      expect(response.body.averageHoursPerStudent).toBe(2.5);
+    });
+
+    it('el docente anterior deja de ver al alumno reasignado y sus horas en el periodo', async () => {
+      const { periodId, tokenA } = await prepararReasignacion();
+
+      const response = await dashboard(tokenA, `?periodId=${periodId}`);
+
+      expect(response.status).toBe(200);
+      expect(response.body.students).toEqual([]);
+      expect(response.body.tutoriasPorMes).toEqual([]);
+      expect(response.body.totalHours).toBe(0);
+    });
+  });
 });
