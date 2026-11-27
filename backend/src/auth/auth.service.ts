@@ -38,6 +38,29 @@ export class AuthService {
     };
   }
 
+  async refresh(refreshToken: string) {
+    const payload = await this.verifyToken(refreshToken);
+    if (payload?.type !== 'refresh' || !payload.sub) {
+      throw new UnauthorizedException(SESION_NO_VALIDA);
+    }
+
+    const user = await this.users.findById(payload.sub);
+    if (!user || !user.active) {
+      throw new UnauthorizedException(SESION_NO_VALIDA);
+    }
+
+    return { accessToken: await this.signToken(user, 'access') };
+  }
+
+  /** Devuelve el payload si el token es válido y no ha vencido; si no, null. */
+  verifyToken(token: string): Promise<{ sub?: string; type?: string } | null> {
+    return this.jwt
+      .verifyAsync<{ sub?: string; type?: string }>(token, {
+        secret: this.config.getOrThrow<string>('JWT_SECRET'),
+      })
+      .catch(() => null);
+  }
+
   private signToken(user: User, type: TokenType): Promise<string> {
     return this.jwt.signAsync(
       { sub: user.id, role: user.role, type },
