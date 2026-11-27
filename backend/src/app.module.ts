@@ -7,6 +7,7 @@ import { AssignmentsModule } from './assignments/assignments.module';
 import { AuthModule } from './auth/auth.module';
 import { HealthModule } from './health/health.module';
 import { PeriodsModule } from './periods/periods.module';
+import { StudentProfilesModule } from './student-profiles/student-profiles.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
@@ -28,6 +29,7 @@ import { UsersModule } from './users/users.module';
     AuthModule,
     AccountsModule,
     PeriodsModule,
+    StudentProfilesModule,
     AssignmentsModule,
   ],
 })
