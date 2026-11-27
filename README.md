@@ -60,6 +60,7 @@ Autenticación:
 - `POST /auth/login` con `{ email, password }` responde `{ accessToken, refreshToken }`.
 - `POST /auth/refresh` con `{ refreshToken }` responde `{ accessToken }`.
 - `GET /auth/me` requiere `Authorization: Bearer <accessToken>`.
+- `GET /student-history?periodId=<uuid>` (solo alumno) responde `{ periodId, avance, tutorias }`; sin `periodId` usa el periodo de la asignación más reciente.
 
 Las pruebas e2e usan la API HTTP y una base PostgreSQL nueva en cada ejecución, que se elimina al terminar.
 
