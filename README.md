@@ -1,1 +1,67 @@
-# Archivo README
+# Sistema de administración de tutorías
+
+Sistema web para el seguimiento de tutorías de la Universidad Politécnica de San Luis Potosí.
+Stack: NestJS + TypeORM + PostgreSQL (`backend/`) y Next.js + React (`frontend/`).
+
+## Requisitos
+
+- Node.js 20.9 o superior
+- npm
+
+No se requiere instalar PostgreSQL ni Docker para desarrollo local: el backend incluye un
+PostgreSQL local (`embedded-postgres`) que se levanta con un comando.
+
+## Configuración
+
+```bash
+cd backend
+cp .env.example .env
+```
+
+Variables de entorno (`backend/.env`, ver `backend/.env.example`):
+
+| Variable           | Descripción                                                              |
+| ------------------ | ------------------------------------------------------------------------ |
+| `DATABASE_URL`     | URL de PostgreSQL. Las pruebas e2e crean una base limpia en este servidor. |
+| `FILE_STORAGE_PATH`| Ruta donde se guardan los PDF de tutorías (tickets posteriores).         |
+| `JWT_SECRET`       | Secreto para firmar los JWT (tickets posteriores).                       |
+| `PORT`             | Puerto HTTP del backend (opcional, 3000 por defecto).                    |
+
+No suba `.env` al repositorio.
+
+## Base de datos local
+
+En una terminal, dentro de `backend/`:
+
+```bash
+npm install
+npm run db:start
+```
+
+Esto inicializa (la primera vez) y levanta PostgreSQL en `localhost:54329`
+(usuario `postgres`, contraseña `postgres`), con los datos en `backend/.pgdata/`.
+Deje esa terminal abierta; `Ctrl+C` lo detiene.
+
+## Backend
+
+```bash
+cd backend
+npm run start:dev      # desarrollo
+npm run build          # compilación
+npm run test:e2e       # pruebas e2e (requiere PostgreSQL activo y DATABASE_URL)
+```
+
+Ruta de salud: `GET /health`
+- `200 {"status":"ok","database":"ok"}` cuando la base de datos está disponible.
+- `503` con mensaje `La base de datos no está disponible` en caso contrario.
+
+Las pruebas e2e usan la API HTTP y una base PostgreSQL nueva en cada ejecución, que se elimina al terminar.
+
+## Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev            # desarrollo, http://localhost:3000
+npm run build          # compilación
+```
