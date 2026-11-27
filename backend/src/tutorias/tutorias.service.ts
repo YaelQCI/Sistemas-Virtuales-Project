@@ -6,10 +6,13 @@ import { PERIODO_CERRADO, PERIODO_NO_ENCONTRADO } from '../assignments/assignmen
 import { Period } from '../periods/period.entity';
 import { PeriodStatus } from '../periods/period-status.enum';
 import { CreateTutoriaDto } from './dto/create-tutoria.dto';
+import { UpdateTutoriaDto } from './dto/update-tutoria.dto';
 import { Tutoria } from './tutoria.entity';
 
 export const ALUMNO_NO_ASIGNADO_A_DOCENTE = 'El alumno no está asignado a este docente en el periodo';
 export const CONTACTO_YA_REGISTRADO = 'Ya existe una tutoría con ese contacto para el alumno en este periodo';
+export const TUTORIA_NO_ENCONTRADA = 'Tutoría no encontrada';
+export const SOLO_PROPIAS_TUTORIAS = 'Solo puede editar sus propias tutorías';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -58,6 +61,39 @@ export class TutoriasService {
       );
     } catch (error) {
       // Dos registros simultáneos del mismo contacto: la restricción única decide.
+      if ((error as { driverError?: { code?: string } }).driverError?.code === UNIQUE_VIOLATION) {
+        throw new ConflictException(CONTACTO_YA_REGISTRADO);
+      }
+      throw error;
+    }
+  }
+
+  async update(teacherId: string, tutoriaId: string, input: UpdateTutoriaDto): Promise<Tutoria> {
+    const tutoria = await this.tutorias.findOneBy({ id: tutoriaId });
+    if (!tutoria) throw new NotFoundException(TUTORIA_NO_ENCONTRADA);
+    if (tutoria.teacherId !== teacherId) throw new ForbiddenException(SOLO_PROPIAS_TUTORIAS);
+
+    const period = await this.periods.findOneBy({ id: tutoria.periodId });
+    if (!period) throw new NotFoundException(PERIODO_NO_ENCONTRADO);
+    if (period.status === PeriodStatus.CERRADO) throw new ConflictException(PERIODO_CERRADO);
+
+    if (input.contactNumber !== undefined && input.contactNumber !== tutoria.contactNumber) {
+      const otraConEseContacto = await this.tutorias.findOneBy({
+        periodId: tutoria.periodId,
+        studentId: tutoria.studentId,
+        contactNumber: input.contactNumber,
+      });
+      if (otraConEseContacto) throw new ConflictException(CONTACTO_YA_REGISTRADO);
+      tutoria.contactNumber = input.contactNumber;
+    }
+    if (input.date !== undefined) tutoria.date = input.date;
+    if (input.topic !== undefined) tutoria.topic = input.topic;
+    if (input.durationMinutes !== undefined) tutoria.durationMinutes = input.durationMinutes;
+    if (input.summary !== undefined) tutoria.summary = input.summary;
+
+    try {
+      return await this.tutorias.save(tutoria);
+    } catch (error) {
       if ((error as { driverError?: { code?: string } }).driverError?.code === UNIQUE_VIOLATION) {
         throw new ConflictException(CONTACTO_YA_REGISTRADO);
       }
