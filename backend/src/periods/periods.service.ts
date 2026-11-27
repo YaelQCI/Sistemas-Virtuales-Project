@@ -10,7 +10,7 @@ const FECHA_NO_VALIDA_FIN = 'La fecha de fin no es válida';
 const FIN_ANTES_DE_INICIO = 'La fecha de fin debe ser posterior a la de inicio';
 
 /** Comprueba que la fecha YYYY-MM-DD exista en el calendario (rechaza p. ej. 2026-02-30). */
-function esFechaReal(fecha: string): boolean {
+function isRealDate(fecha: string): boolean {
   const [anio, mes, dia] = fecha.split('-').map(Number);
   const date = new Date(Date.UTC(anio, mes - 1, dia));
   return date.getUTCFullYear() === anio && date.getUTCMonth() === mes - 1 && date.getUTCDate() === dia;
@@ -34,11 +34,11 @@ export class PeriodsService {
   }
 
   async create(input: CreatePeriodDto): Promise<Period> {
-    const errores: string[] = [];
-    if (!esFechaReal(input.startDate)) errores.push(FECHA_NO_VALIDA_INICIO);
-    if (!esFechaReal(input.endDate)) errores.push(FECHA_NO_VALIDA_FIN);
-    if (errores.length === 0 && input.endDate <= input.startDate) errores.push(FIN_ANTES_DE_INICIO);
-    if (errores.length > 0) throw new BadRequestException(errores);
+    const errors: string[] = [];
+    if (!isRealDate(input.startDate)) errors.push(FECHA_NO_VALIDA_INICIO);
+    if (!isRealDate(input.endDate)) errors.push(FECHA_NO_VALIDA_FIN);
+    if (errors.length === 0 && input.endDate <= input.startDate) errors.push(FIN_ANTES_DE_INICIO);
+    if (errors.length > 0) throw new BadRequestException(errors);
 
     const period = this.periods.create({
       name: input.name,

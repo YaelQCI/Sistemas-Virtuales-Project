@@ -4,10 +4,11 @@ import { In, Repository } from 'typeorm';
 import { Assignment } from '../assignments/assignment.entity';
 import { PERIODO_NO_ENCONTRADO } from '../assignments/assignments.service';
 import { Period } from '../periods/period.entity';
+import { CONTACT_NUMBERS } from '../tutorias/tutoria-contacts';
 import { Tutoria } from '../tutorias/tutoria.entity';
 import { User } from '../users/user.entity';
 
-export const CONTACTOS_DEL_PERIODO = [0, 1, 2, 3] as const;
+export const CONTACTOS_DEL_PERIODO = [0, ...CONTACT_NUMBERS] as const;
 
 export interface StudentProgress {
   studentId: string;

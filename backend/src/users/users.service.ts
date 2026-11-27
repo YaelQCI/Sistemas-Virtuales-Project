@@ -4,11 +4,10 @@ import { Repository } from 'typeorm';
 import { hashPassword } from '../auth/password';
 import { User } from './user.entity';
 import { UserRole } from './user-role.enum';
+import { isUniqueViolation } from '../database/unique-violation';
 
 export const CORREO_YA_REGISTRADO = 'Ya existe una cuenta con ese correo';
 export const CUENTA_NO_EXISTE = 'La cuenta no existe';
-
-const UNIQUE_VIOLATION = '23505';
 
 export interface CreateUserInput {
   email: string;
@@ -39,7 +38,7 @@ export class UsersService {
       return await this.users.save(user);
     } catch (error) {
       // Dos altas simultáneas con el mismo correo: la restricción única decide.
-      if ((error as { driverError?: { code?: string } }).driverError?.code === UNIQUE_VIOLATION) {
+      if (isUniqueViolation(error)) {
         throw new ConflictException(CORREO_YA_REGISTRADO);
       }
       throw error;

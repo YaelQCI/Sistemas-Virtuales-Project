@@ -1,9 +1,10 @@
+import { CONTACT_NUMBERS } from '../tutoria-contacts';
 import { IsDateString, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, Min } from 'class-validator';
 
 /** Campos editables de una tutoría. El alumno, el periodo y el docente no cambian. */
 export class UpdateTutoriaDto {
   @IsOptional()
-  @IsIn([1, 2, 3], { message: 'El número de contacto debe ser 1, 2 o 3' })
+  @IsIn(CONTACT_NUMBERS, { message: 'El número de contacto debe ser 1, 2 o 3' })
   contactNumber?: number;
 
   @IsOptional()

@@ -6,6 +6,7 @@ import { PeriodStatus } from '../periods/period-status.enum';
 import { User } from '../users/user.entity';
 import { UserRole } from '../users/user-role.enum';
 import { UsersService } from '../users/users.service';
+import { isUniqueViolation } from '../database/unique-violation';
 import { Assignment } from './assignment.entity';
 import { CreateAssignmentDto } from './dto/create-assignment.dto';
 import { ListAssignmentsQueryDto } from './dto/list-assignments-query.dto';
@@ -17,8 +18,6 @@ export const ALUMNO_NO_VALIDO = 'El alumno no es válido';
 export const DOCENTE_NO_VALIDO = 'El docente no es válido';
 export const ALUMNO_YA_ASIGNADO = 'El alumno ya tiene un docente asignado en este periodo';
 export const ASIGNACION_NO_ENCONTRADA = 'Asignación no encontrada';
-
-const UNIQUE_VIOLATION = '23505';
 
 @Injectable()
 export class AssignmentsService {
@@ -93,8 +92,4 @@ export class AssignmentsService {
     if (!user || !user.active || user.role !== role) throw new BadRequestException(message);
     return user;
   }
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return (error as { driverError?: { code?: string } }).driverError?.code === UNIQUE_VIOLATION;
 }

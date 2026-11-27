@@ -1,3 +1,4 @@
+import { CONTACT_NUMBERS } from '../tutoria-contacts';
 import { IsDateString, IsIn, IsInt, IsNotEmpty, IsString, IsUUID, Matches, MaxLength, Min } from 'class-validator';
 
 export class CreateTutoriaDto {
@@ -7,7 +8,7 @@ export class CreateTutoriaDto {
   @IsUUID('all', { message: 'El alumno no es válido' })
   studentId: string;
 
-  @IsIn([1, 2, 3], { message: 'El número de contacto debe ser 1, 2 o 3' })
+  @IsIn(CONTACT_NUMBERS, { message: 'El número de contacto debe ser 1, 2 o 3' })
   contactNumber: number;
 
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'La fecha no es válida' })

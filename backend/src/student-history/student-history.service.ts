@@ -4,10 +4,9 @@ import { Repository } from 'typeorm';
 import { Assignment } from '../assignments/assignment.entity';
 import { PERIODO_NO_ENCONTRADO } from '../assignments/assignments.service';
 import { Period } from '../periods/period.entity';
+import { REQUIRED_CONTACTS } from '../tutorias/tutoria-contacts';
 import { Tutoria } from '../tutorias/tutoria.entity';
 import { StudentHistoryItemResponse, toStudentHistoryItem } from './student-history-response';
-
-export const CONTACTOS_REQUERIDOS = 3;
 
 export interface StudentHistoryResponse {
   periodId: string | null;
@@ -51,7 +50,7 @@ export class StudentHistoryService {
   private build(periodId: string | null, tutorias: Tutoria[]): StudentHistoryResponse {
     return {
       periodId,
-      avance: { contactosCompletados: tutorias.length, contactosTotales: CONTACTOS_REQUERIDOS },
+      avance: { contactosCompletados: tutorias.length, contactosTotales: REQUIRED_CONTACTS },
       tutorias: tutorias.map(toStudentHistoryItem),
     };
   }

@@ -10,6 +10,7 @@ import { UpdateTutoriaDto } from './dto/update-tutoria.dto';
 import { Tutoria } from './tutoria.entity';
 import { TutoriaPdfStorage } from './tutoria-pdf-storage.service';
 import { isPdf, PDF_NO_ADJUNTADO, PDF_NO_VALIDO, UploadedPdf } from './tutoria-pdf';
+import { isUniqueViolation } from '../database/unique-violation';
 
 export const ALUMNO_NO_ASIGNADO_A_DOCENTE = 'El alumno no está asignado a este docente en el periodo';
 export const CONTACTO_YA_REGISTRADO = 'Ya existe una tutoría con ese contacto para el alumno en este periodo';
@@ -18,8 +19,6 @@ export const SOLO_PROPIAS_TUTORIAS = 'Solo puede editar sus propias tutorías';
 export const TUTORIA_AJENA = 'Solo puede adjuntar PDF a sus propias tutorías';
 export const PDF_NO_PERMITIDO = 'No tiene permiso para consultar el PDF de esta tutoría';
 export const PDF_NO_DISPONIBLE = 'La tutoría no tiene PDF adjunto';
-
-const UNIQUE_VIOLATION = '23505';
 
 @Injectable()
 export class TutoriasService {
@@ -108,7 +107,7 @@ export class TutoriasService {
       );
     } catch (error) {
       // Dos registros simultáneos del mismo contacto: la restricción única decide.
-      if ((error as { driverError?: { code?: string } }).driverError?.code === UNIQUE_VIOLATION) {
+      if (isUniqueViolation(error)) {
         throw new ConflictException(CONTACTO_YA_REGISTRADO);
       }
       throw error;
@@ -125,12 +124,12 @@ export class TutoriasService {
     if (period.status === PeriodStatus.CERRADO) throw new ConflictException(PERIODO_CERRADO);
 
     if (input.contactNumber !== undefined && input.contactNumber !== tutoria.contactNumber) {
-      const otraConEseContacto = await this.tutorias.findOneBy({
+      const otherTutoriaWithSameContact = await this.tutorias.findOneBy({
         periodId: tutoria.periodId,
         studentId: tutoria.studentId,
         contactNumber: input.contactNumber,
       });
-      if (otraConEseContacto) throw new ConflictException(CONTACTO_YA_REGISTRADO);
+      if (otherTutoriaWithSameContact) throw new ConflictException(CONTACTO_YA_REGISTRADO);
       tutoria.contactNumber = input.contactNumber;
     }
     if (input.date !== undefined) tutoria.date = input.date;
@@ -141,7 +140,7 @@ export class TutoriasService {
     try {
       return await this.tutorias.save(tutoria);
     } catch (error) {
-      if ((error as { driverError?: { code?: string } }).driverError?.code === UNIQUE_VIOLATION) {
+      if (isUniqueViolation(error)) {
         throw new ConflictException(CONTACTO_YA_REGISTRADO);
       }
       throw error;

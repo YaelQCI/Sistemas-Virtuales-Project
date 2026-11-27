@@ -4,12 +4,10 @@ import { In, Repository } from 'typeorm';
 import { Assignment } from '../assignments/assignment.entity';
 import { PERIODO_NO_ENCONTRADO } from '../assignments/assignments.service';
 import { Period } from '../periods/period.entity';
+import { CONTACT_NUMBERS } from '../tutorias/tutoria-contacts';
 import { Tutoria } from '../tutorias/tutoria.entity';
 import { UsersService } from '../users/users.service';
 import { DocenteDashboardResponse, TutoriasPorMes } from './docente-dashboard-response';
-
-/** Contactos que cuentan para el avance del alumno (de tres). */
-const CONTACTOS_DEL_SEMESTRE = [1, 2, 3];
 
 /**
  * Cálculo del dashboard del docente. Solo lee datos del periodo indicado y de
@@ -54,14 +52,14 @@ export class DocenteDashboardService {
       studentsWithoutTutorias: students
         .filter((student) => !tutorias.some((tutoria) => tutoria.studentId === student.studentId))
         .map(({ studentId, name }) => ({ studentId, name })),
-      tutoriasPorMes: countTutoriasPorMes(tutorias),
+      tutoriasPorMes: countTutoriasByMonth(tutorias),
       totalHours,
       averageHoursPerStudent: students.length ? roundHours(totalHours / students.length) : 0,
     };
   }
 }
 
-function countTutoriasPorMes(tutorias: Tutoria[]): TutoriasPorMes[] {
+function countTutoriasByMonth(tutorias: Tutoria[]): TutoriasPorMes[] {
   const counts = new Map<string, number>();
   for (const tutoria of tutorias) {
     const month = tutoria.date.slice(0, 7);
@@ -77,11 +75,11 @@ function roundHours(hours: number): number {
 }
 
 function countCompletedContacts(tutorias: Tutoria[], studentId: string): number {
-  const contactos = new Set(
+  const contacts = new Set(
     tutorias
       .filter((tutoria) => tutoria.studentId === studentId)
       .map((tutoria) => tutoria.contactNumber)
-      .filter((contacto) => CONTACTOS_DEL_SEMESTRE.includes(contacto)),
+      .filter((contact) => CONTACT_NUMBERS.includes(contact)),
   );
-  return contactos.size;
+  return contacts.size;
 }
