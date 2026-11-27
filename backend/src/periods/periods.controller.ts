@@ -1,7 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { Roles } from '../auth/roles.decorator';
-import { RolesGuard } from '../auth/roles.guard';
+import { Roles, RolesGuard } from '../auth/roles.guard';
 import { UserRole } from '../users/user-role.enum';
 import { CreatePeriodDto } from './dto/create-period.dto';
 import { PeriodsService } from './periods.service';

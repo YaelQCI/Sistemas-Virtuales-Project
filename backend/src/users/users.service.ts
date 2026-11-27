@@ -1,9 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { hashPassword } from '../auth/password';
 import { User } from './user.entity';
 import { UserRole } from './user-role.enum';
+
+export const CORREO_YA_REGISTRADO = 'Ya existe una cuenta con ese correo';
+export const CUENTA_NO_EXISTE = 'La cuenta no existe';
+
+const UNIQUE_VIOLATION = '23505';
 
 export interface CreateUserInput {
   email: string;
@@ -18,14 +23,40 @@ export class UsersService {
   constructor(@InjectRepository(User) private readonly users: Repository<User>) {}
 
   async create(input: CreateUserInput): Promise<User> {
+    const email = input.email.trim().toLowerCase();
+    if (await this.findByEmail(email)) {
+      throw new ConflictException(CORREO_YA_REGISTRADO);
+    }
+
     const user = this.users.create({
-      email: input.email.trim().toLowerCase(),
+      email,
       passwordHash: await hashPassword(input.password),
       name: input.name,
       role: input.role,
       active: input.active ?? true,
     });
-    return this.users.save(user);
+    try {
+      return await this.users.save(user);
+    } catch (error) {
+      // Dos altas simultáneas con el mismo correo: la restricción única decide.
+      if ((error as { driverError?: { code?: string } }).driverError?.code === UNIQUE_VIOLATION) {
+        throw new ConflictException(CORREO_YA_REGISTRADO);
+      }
+      throw error;
+    }
+  }
+
+  /** Desactiva la cuenta sin borrarla, para conservar su historial. */
+  async deactivate(id: string): Promise<User> {
+    const user = await this.findById(id);
+    if (!user) {
+      throw new NotFoundException(CUENTA_NO_EXISTE);
+    }
+    if (user.active) {
+      user.active = false;
+      await this.users.save(user);
+    }
+    return user;
   }
 
   findByEmail(email: string): Promise<User | null> {

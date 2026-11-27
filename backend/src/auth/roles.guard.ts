@@ -1,12 +1,15 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable, SetMetadata } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { UserRole } from '../users/user-role.enum';
-import { ROLES_KEY } from './roles.decorator';
-import type { AuthenticatedRequest } from './jwt-auth.guard';
+import { AuthenticatedRequest } from './jwt-auth.guard';
 
 export const SIN_PERMISO = 'No tiene permiso para realizar esta acción';
 
-/** Exige que el usuario autenticado tenga uno de los roles de @Roles(). */
+const ROLES_KEY = 'roles';
+
+/** Restringe la ruta a los roles indicados. Debe usarse después de JwtAuthGuard. */
+export const Roles = (...roles: UserRole[]) => SetMetadata(ROLES_KEY, roles);
+
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
@@ -16,7 +19,9 @@ export class RolesGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
-    if (!roles || roles.length === 0) return true;
+    if (!roles) {
+      return true;
+    }
 
     const { user } = context.switchToHttp().getRequest<AuthenticatedRequest>();
     if (!user || !roles.includes(user.role)) {
