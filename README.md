@@ -24,7 +24,8 @@ Variables de entorno (`backend/.env`, ver `backend/.env.example`):
 | ------------------ | ------------------------------------------------------------------------ |
 | `DATABASE_URL`     | URL de PostgreSQL. Las pruebas e2e crean una base limpia en este servidor. |
 | `FILE_STORAGE_PATH`| Ruta donde se guardan los PDF de tutorías (tickets posteriores).         |
-| `JWT_SECRET`       | Secreto para firmar los JWT (tickets posteriores).                       |
+| `JWT_SECRET`       | Secreto para firmar los JWT de acceso (24 h) y renovación (7 días).      |
+| `FRONTEND_ORIGIN`  | Origen del frontend permitido por CORS (por defecto `http://localhost:3000`). |
 | `PORT`             | Puerto HTTP del backend (opcional, 3000 por defecto).                    |
 
 No suba `.env` al repositorio.
@@ -55,6 +56,11 @@ Ruta de salud: `GET /health`
 - `200 {"status":"ok","database":"ok"}` cuando la base de datos está disponible.
 - `503` con mensaje `La base de datos no está disponible` en caso contrario.
 
+Autenticación:
+- `POST /auth/login` con `{ email, password }` responde `{ accessToken, refreshToken }`.
+- `POST /auth/refresh` con `{ refreshToken }` responde `{ accessToken }`.
+- `GET /auth/me` requiere `Authorization: Bearer <accessToken>`.
+
 Las pruebas e2e usan la API HTTP y una base PostgreSQL nueva en cada ejecución, que se elimina al terminar.
 
 ## Frontend
@@ -62,6 +68,7 @@ Las pruebas e2e usan la API HTTP y una base PostgreSQL nueva en cada ejecución,
 ```bash
 cd frontend
 npm install
-npm run dev            # desarrollo, http://localhost:3000
+cp .env.example .env.local   # opcional: NEXT_PUBLIC_API_URL (por defecto http://localhost:3000)
+npm run dev            # desarrollo, http://localhost:3000 (pantalla de login en /login)
 npm run build          # compilación
 ```
