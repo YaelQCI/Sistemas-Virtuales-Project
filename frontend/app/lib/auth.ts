@@ -1,14 +1,14 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 
 const TOKENS_KEY = 'tutorias.sesion';
 
 export type ResultadoLogin = { ok: true } | { ok: false; mensaje: string };
 
 const MENSAJE_SIN_CONEXION = 'No se pudo conectar con el servidor. Intente más tarde';
-const MENSAJE_GENERICO = 'No se pudo iniciar sesión. Intente de nuevo';
+export const MENSAJE_GENERICO = 'No se pudo iniciar sesión. Intente de nuevo';
 
 /** Convierte el mensaje de error de la API (texto o lista de validaciones) en un texto en español. */
-function extraerMensaje(body: unknown): string {
+export function extraerMensaje(body: unknown): string {
   const message = (body as { message?: unknown } | null)?.message;
   if (Array.isArray(message)) {
     return message.join('. ');
@@ -42,5 +42,18 @@ function guardarTokens(tokens: { accessToken: string; refreshToken: string }): v
     window.localStorage.setItem(TOKENS_KEY, JSON.stringify(tokens));
   } catch {
     // Sin almacenamiento disponible la sesión solo dura mientras la página siga abierta.
+  }
+}
+
+/** Token de acceso guardado tras iniciar sesión, o null si no hay sesión. */
+export function obtenerAccessToken(): string | null {
+  try {
+    const guardado = window.localStorage.getItem(TOKENS_KEY);
+    if (!guardado) {
+      return null;
+    }
+    return (JSON.parse(guardado) as { accessToken?: string }).accessToken ?? null;
+  } catch {
+    return null;
   }
 }
