@@ -29,6 +29,7 @@ export const TEST_JWT_SECRET = 'secreto-de-prueba-largo-y-aleatorio';
  * usuarios solo para preparar datos iniciales.
  */
 export async function createTestApp(): Promise<TestApp> {
+  const adminDatabaseUrl = process.env.DATABASE_URL;
   const database: CleanDatabase = await createCleanDatabase();
   process.env.DATABASE_URL = database.url;
   process.env.JWT_SECRET = TEST_JWT_SECRET;
@@ -57,6 +58,7 @@ export async function createTestApp(): Promise<TestApp> {
         await app.close();
       }
       await database.drop();
+      process.env.DATABASE_URL = adminDatabaseUrl;
     },
   };
 }
