@@ -187,4 +187,79 @@ describe('Dashboard del docente (e2e, API HTTP + PostgreSQL real)', () => {
     expect(inexistente.status).toBe(404);
     expect(inexistente.body.message).toBe('Periodo no encontrado');
   });
+
+  it('cuenta las tutorías registradas por mes dentro del periodo', async () => {
+    const { admin, docenteA, ana, beto } = await seedPeople();
+    const periodId = await crearPeriodo(admin, '2026-A', '2026-08-01', '2026-12-15');
+    await asignar(admin, { periodId, studentId: ana, teacherId: docenteA });
+    await asignar(admin, { periodId, studentId: beto, teacherId: docenteA });
+    const tokenDocente = await tokenFor('docente-a@upslp.edu.mx');
+    await registrar(tokenDocente, { ...tutoria(periodId, ana, 1), date: '2026-08-10' });
+    await registrar(tokenDocente, { ...tutoria(periodId, ana, 2), date: '2026-08-20' });
+    await registrar(tokenDocente, { ...tutoria(periodId, ana, 3), date: '2026-09-05' });
+    await registrar(tokenDocente, { ...tutoria(periodId, beto, 1), date: '2026-09-12' });
+
+    const response = await dashboard(tokenDocente, `?periodId=${periodId}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.tutoriasPorMes).toEqual([
+      { month: '2026-08', count: 2 },
+      { month: '2026-09', count: 2 },
+    ]);
+  });
+
+  it('calcula el total de horas y el promedio por alumno asignado', async () => {
+    const { admin, docenteA, ana, beto, carla } = await seedPeople();
+    const periodId = await crearPeriodo(admin, '2026-A', '2026-08-01', '2026-12-15');
+    await asignar(admin, { periodId, studentId: ana, teacherId: docenteA });
+    await asignar(admin, { periodId, studentId: beto, teacherId: docenteA });
+    await asignar(admin, { periodId, studentId: carla, teacherId: docenteA });
+    const tokenDocente = await tokenFor('docente-a@upslp.edu.mx');
+    await registrar(tokenDocente, { ...tutoria(periodId, ana, 1), durationMinutes: 45 });
+    await registrar(tokenDocente, { ...tutoria(periodId, ana, 2), durationMinutes: 45 });
+    await registrar(tokenDocente, { ...tutoria(periodId, ana, 3), durationMinutes: 45 });
+    await registrar(tokenDocente, { ...tutoria(periodId, beto, 1), durationMinutes: 60 });
+
+    const response = await dashboard(tokenDocente, `?periodId=${periodId}`);
+
+    // 195 minutos = 3.25 h; promedio entre los 3 alumnos asignados = 1.08 h.
+    expect(response.status).toBe(200);
+    expect(response.body.totalHours).toBe(3.25);
+    expect(response.body.averageHoursPerStudent).toBe(1.08);
+  });
+
+  it('excluye de las métricas las tutorías de otros periodos', async () => {
+    const { admin, docenteA, ana } = await seedPeople();
+    const primavera = await crearPeriodo(admin, '2026-A', '2026-01-10', '2026-06-15');
+    const otono = await crearPeriodo(admin, '2026-B', '2026-08-01', '2026-12-15');
+    await asignar(admin, { periodId: primavera, studentId: ana, teacherId: docenteA });
+    await asignar(admin, { periodId: otono, studentId: ana, teacherId: docenteA });
+    const tokenDocente = await tokenFor('docente-a@upslp.edu.mx');
+    await registrar(tokenDocente, { ...tutoria(primavera, ana, 1), date: '2026-03-10', durationMinutes: 120 });
+    await registrar(tokenDocente, { ...tutoria(otono, ana, 1), date: '2026-09-10', durationMinutes: 30 });
+
+    const response = await dashboard(tokenDocente, `?periodId=${otono}`);
+
+    expect(response.body.tutoriasPorMes).toEqual([{ month: '2026-09', count: 1 }]);
+    expect(response.body.totalHours).toBe(0.5);
+    expect(response.body.averageHoursPerStudent).toBe(0.5);
+  });
+
+  it('responde ceros cuando el docente no tiene alumnos asignados en el periodo', async () => {
+    await seedPeople();
+    const periodId = await crearPeriodo(
+      await tokenFor('admin@upslp.edu.mx'),
+      '2026-A',
+      '2026-08-01',
+      '2026-12-15',
+    );
+    const tokenDocente = await tokenFor('docente-a@upslp.edu.mx');
+
+    const response = await dashboard(tokenDocente, `?periodId=${periodId}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.tutoriasPorMes).toEqual([]);
+    expect(response.body.totalHours).toBe(0);
+    expect(response.body.averageHoursPerStudent).toBe(0);
+  });
 });

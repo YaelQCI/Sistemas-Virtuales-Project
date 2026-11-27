@@ -77,6 +77,36 @@ export default function DashboardDocentePage() {
             )}
           </section>
 
+          <section aria-label="Tutorías por mes">
+            <h2>Tutorías por mes</h2>
+            {dashboard.tutoriasPorMes.length === 0 ? (
+              <p>No hay tutorías registradas en este periodo.</p>
+            ) : (
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Mes</th>
+                    <th scope="col">Tutorías</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dashboard.tutoriasPorMes.map((mes) => (
+                    <tr key={mes.month}>
+                      <td>{mes.month}</td>
+                      <td>{mes.count}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+
+          <section aria-label="Horas de tutoría">
+            <h2>Horas de tutoría</h2>
+            <p>Total de horas: {dashboard.totalHours}</p>
+            <p>Promedio por alumno: {dashboard.averageHoursPerStudent}</p>
+          </section>
+
           <section aria-label="Alumnos sin tutorías">
             <h2>Alumnos sin tutorías</h2>
             {dashboard.studentsWithoutTutorias.length === 0 ? (

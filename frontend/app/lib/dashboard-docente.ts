@@ -11,10 +11,18 @@ export type AlumnoSinTutorias = {
   name: string;
 };
 
+export type TutoriasDelMes = {
+  month: string;
+  count: number;
+};
+
 export type DashboardDocente = {
   periodId: string;
   students: AvanceAlumno[];
   studentsWithoutTutorias: AlumnoSinTutorias[];
+  tutoriasPorMes: TutoriasDelMes[];
+  totalHours: number;
+  averageHoursPerStudent: number;
 };
 
 export type ResultadoDashboard = { ok: true; dashboard: DashboardDocente } | { ok: false; mensaje: string };

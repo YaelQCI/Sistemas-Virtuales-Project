@@ -6,15 +6,14 @@ import { PERIODO_NO_ENCONTRADO } from '../assignments/assignments.service';
 import { Period } from '../periods/period.entity';
 import { Tutoria } from '../tutorias/tutoria.entity';
 import { UsersService } from '../users/users.service';
-import { DocenteDashboardResponse } from './docente-dashboard-response';
+import { DocenteDashboardResponse, TutoriasPorMes } from './docente-dashboard-response';
 
 /** Contactos que cuentan para el avance del alumno (de tres). */
 const CONTACTOS_DEL_SEMESTRE = [1, 2, 3];
 
 /**
  * Cálculo del dashboard del docente. Solo lee datos del periodo indicado y de
- * los alumnos asignados al docente en ese periodo. Las métricas adicionales
- * (tutorías por mes, horas) se agregan aquí en el ticket de métricas.
+ * los alumnos asignados al docente en ese periodo.
  */
 @Injectable()
 export class DocenteDashboardService {
@@ -41,14 +40,35 @@ export class DocenteDashboardService {
     );
     students.sort((a, b) => a.name.localeCompare(b.name, 'es'));
 
+    const totalMinutes = tutorias.reduce((sum, tutoria) => sum + tutoria.durationMinutes, 0);
+    const totalHours = roundHours(totalMinutes / 60);
+
     return {
       periodId,
       students,
       studentsWithoutTutorias: students
         .filter((student) => !tutorias.some((tutoria) => tutoria.studentId === student.studentId))
         .map(({ studentId, name }) => ({ studentId, name })),
+      tutoriasPorMes: countTutoriasPorMes(tutorias),
+      totalHours,
+      averageHoursPerStudent: students.length ? roundHours(totalHours / students.length) : 0,
     };
   }
+}
+
+function countTutoriasPorMes(tutorias: Tutoria[]): TutoriasPorMes[] {
+  const counts = new Map<string, number>();
+  for (const tutoria of tutorias) {
+    const month = tutoria.date.slice(0, 7);
+    counts.set(month, (counts.get(month) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([month, count]) => ({ month, count }));
+}
+
+function roundHours(hours: number): number {
+  return Math.round(hours * 100) / 100;
 }
 
 function countCompletedContacts(tutorias: Tutoria[], studentId: string): number {
