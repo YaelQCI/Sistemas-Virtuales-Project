@@ -1,10 +1,43 @@
-import { Body, Controller, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  ArgumentsHost,
+  Body,
+  Catch,
+  Controller,
+  ExceptionFilter,
+  HttpStatus,
+  NotFoundException,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  PayloadTooLargeException,
+  Req,
+  UploadedFile,
+  UseFilters,
+  UseInterceptors,
+  UseGuards,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
+import { memoryStorage } from 'multer';
 import { AuthenticatedRequest, JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/roles.guard';
 import { UserRole } from '../users/user-role.enum';
 import { CreateTutoriaDto } from './dto/create-tutoria.dto';
+import { MAX_PDF_BYTES, PDF_DEMASIADO_GRANDE, UploadedPdf } from './tutoria-pdf';
 import { TutoriaResponse, toTutoriaResponse } from './tutoria-response';
-import { TutoriasService } from './tutorias.service';
+import { TUTORIA_NO_ENCONTRADA, TutoriasService } from './tutorias.service';
+
+/** Traduce el rechazo por tamaño de archivo de multer al mensaje en español de la API. */
+@Catch(PayloadTooLargeException)
+class PdfTooLargeFilter implements ExceptionFilter {
+  catch(_exception: PayloadTooLargeException, host: ArgumentsHost): void {
+    host
+      .switchToHttp()
+      .getResponse<Response>()
+      .status(HttpStatus.PAYLOAD_TOO_LARGE)
+      .json({ statusCode: HttpStatus.PAYLOAD_TOO_LARGE, message: PDF_DEMASIADO_GRANDE, error: 'Payload Too Large' });
+  }
+}
 
 @Controller('tutorias')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -15,5 +48,20 @@ export class TutoriasController {
   @Post()
   async create(@Req() request: AuthenticatedRequest, @Body() body: CreateTutoriaDto): Promise<TutoriaResponse> {
     return toTutoriaResponse(await this.tutorias.create(request.user.id, body));
+  }
+
+  @Post(':id/pdf')
+  @UseInterceptors(
+    FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: MAX_PDF_BYTES, files: 1 } }),
+  )
+  @UseFilters(PdfTooLargeFilter)
+  async attachPdf(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe({ exceptionFactory: () => new NotFoundException(TUTORIA_NO_ENCONTRADA) }))
+    id: string,
+    @UploadedFile() file: UploadedPdf | undefined,
+  ): Promise<{ id: string; hasPdf: boolean }> {
+    const tutoria = await this.tutorias.attachPdf(request.user.id, id, file);
+    return { id: tutoria.id, hasPdf: tutoria.pdfPath !== null };
   }
 }

@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Assignment } from '../assignments/assignment.entity';
@@ -7,9 +7,13 @@ import { Period } from '../periods/period.entity';
 import { PeriodStatus } from '../periods/period-status.enum';
 import { CreateTutoriaDto } from './dto/create-tutoria.dto';
 import { Tutoria } from './tutoria.entity';
+import { TutoriaPdfStorage } from './tutoria-pdf-storage.service';
+import { isPdf, PDF_NO_ADJUNTADO, PDF_NO_VALIDO, UploadedPdf } from './tutoria-pdf';
 
 export const ALUMNO_NO_ASIGNADO_A_DOCENTE = 'El alumno no está asignado a este docente en el periodo';
 export const CONTACTO_YA_REGISTRADO = 'Ya existe una tutoría con ese contacto para el alumno en este periodo';
+export const TUTORIA_NO_ENCONTRADA = 'Tutoría no encontrada';
+export const TUTORIA_AJENA = 'Solo puede adjuntar PDF a sus propias tutorías';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -19,7 +23,32 @@ export class TutoriasService {
     @InjectRepository(Tutoria) private readonly tutorias: Repository<Tutoria>,
     @InjectRepository(Period) private readonly periods: Repository<Period>,
     @InjectRepository(Assignment) private readonly assignments: Repository<Assignment>,
+    private readonly pdfStorage: TutoriaPdfStorage,
   ) {}
+
+  /** Adjunta (o reemplaza) el PDF de una tutoría propia de un periodo abierto. */
+  async attachPdf(teacherId: string, tutoriaId: string, file: UploadedPdf | undefined): Promise<Tutoria> {
+    const tutoria = await this.tutorias.findOneBy({ id: tutoriaId });
+    if (!tutoria) throw new NotFoundException(TUTORIA_NO_ENCONTRADA);
+    if (tutoria.teacherId !== teacherId) throw new ForbiddenException(TUTORIA_AJENA);
+
+    const period = await this.periods.findOneBy({ id: tutoria.periodId });
+    if (period?.status === PeriodStatus.CERRADO) throw new ConflictException(PERIODO_CERRADO);
+
+    if (!file) throw new BadRequestException(PDF_NO_ADJUNTADO);
+    if (!isPdf(file)) throw new BadRequestException(PDF_NO_VALIDO);
+
+    const previous = tutoria.pdfPath;
+    tutoria.pdfPath = await this.pdfStorage.save(tutoria.id, file.buffer);
+    try {
+      const saved = await this.tutorias.save(tutoria);
+      await this.pdfStorage.remove(previous);
+      return saved;
+    } catch (error) {
+      await this.pdfStorage.remove(tutoria.pdfPath);
+      throw error;
+    }
+  }
 
   async create(teacherId: string, input: CreateTutoriaDto): Promise<Tutoria> {
     const period = await this.periods.findOneBy({ id: input.periodId });
