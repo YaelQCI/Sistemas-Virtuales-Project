@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, NotFoundException, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CreatePeriodDto } from './dto/create-period.dto';
 import { PeriodsService } from './periods.service';
@@ -17,5 +17,14 @@ export class PeriodsController {
   @Post()
   async create(@Body() body: CreatePeriodDto): Promise<PeriodResponse> {
     return toPeriodResponse(await this.periods.create(body));
+  }
+
+  @Post(':id/close')
+  @HttpCode(HttpStatus.OK)
+  async close(
+    @Param('id', new ParseUUIDPipe({ exceptionFactory: () => new NotFoundException('Periodo no encontrado') }))
+    id: string,
+  ): Promise<PeriodResponse> {
+    return toPeriodResponse(await this.periods.close(id));
   }
 }

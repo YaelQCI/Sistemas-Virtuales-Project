@@ -94,4 +94,50 @@ describe('Periodos (e2e, API HTTP + PostgreSQL real)', () => {
       ]);
     });
   });
+
+  describe('cierre de periodos', () => {
+    it('un admin cierra un periodo abierto y el listado lo muestra como cerrado', async () => {
+      const adminToken = await tokenFor('admin-cierra@upslp.edu.mx', UserRole.ADMIN);
+      const created = await http().post('/periods').set('Authorization', `Bearer ${adminToken}`).send(periodBody);
+
+      const closed = await http()
+        .post(`/periods/${created.body.id}/close`)
+        .set('Authorization', `Bearer ${adminToken}`);
+      const list = await http().get('/periods').set('Authorization', `Bearer ${adminToken}`);
+
+      expect(closed.status).toBe(200);
+      expect(closed.body.status).toBe('cerrado');
+      expect(list.body).toEqual([expect.objectContaining({ id: created.body.id, status: 'cerrado' })]);
+    });
+
+    it('un periodo cerrado no se vuelve a cerrar ni a abrir: responde 409 y conserva el estado', async () => {
+      const adminToken = await tokenFor('admin-cerrado@upslp.edu.mx', UserRole.ADMIN);
+      const created = await http().post('/periods').set('Authorization', `Bearer ${adminToken}`).send(periodBody);
+      await http().post(`/periods/${created.body.id}/close`).set('Authorization', `Bearer ${adminToken}`);
+
+      const again = await http()
+        .post(`/periods/${created.body.id}/close`)
+        .set('Authorization', `Bearer ${adminToken}`);
+      const reopen = await http()
+        .post(`/periods/${created.body.id}/open`)
+        .set('Authorization', `Bearer ${adminToken}`);
+      const list = await http().get('/periods').set('Authorization', `Bearer ${adminToken}`);
+
+      expect(again.status).toBe(409);
+      expect(again.body.message).toBe('El periodo ya está cerrado');
+      expect(reopen.status).toBe(404);
+      expect(list.body[0].status).toBe('cerrado');
+    });
+
+    it('cerrar un periodo inexistente responde 404 con mensaje en español', async () => {
+      const adminToken = await tokenFor('admin-404@upslp.edu.mx', UserRole.ADMIN);
+
+      const response = await http()
+        .post('/periods/3f0c2a5e-9b1d-4c7e-8a3f-1d2e3f4a5b6c/close')
+        .set('Authorization', `Bearer ${adminToken}`);
+
+      expect(response.status).toBe(404);
+      expect(response.body.message).toBe('Periodo no encontrado');
+    });
+  });
 });

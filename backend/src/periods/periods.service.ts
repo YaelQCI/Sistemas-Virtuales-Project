@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CreatePeriodDto } from './dto/create-period.dto';
@@ -22,6 +22,15 @@ export class PeriodsService {
 
   list(): Promise<Period[]> {
     return this.periods.find({ order: { startDate: 'DESC' } });
+  }
+
+  async close(id: string): Promise<Period> {
+    const period = await this.periods.findOneBy({ id });
+    if (!period) throw new NotFoundException('Periodo no encontrado');
+    if (period.status === PeriodStatus.CERRADO) throw new ConflictException('El periodo ya está cerrado');
+
+    period.status = PeriodStatus.CERRADO;
+    return this.periods.save(period);
   }
 
   async create(input: CreatePeriodDto): Promise<Period> {
