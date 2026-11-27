@@ -2,25 +2,26 @@
 
 import Link from 'next/link';
 import { FormEvent, useState } from 'react';
-import { DashboardDocente, obtenerDashboardDocente } from '../lib/dashboard-docente';
+import { DashboardDocente, fetchTeacherDashboard } from '../lib/dashboard-docente';
+import { REQUIRED_CONTACTS } from '../lib/contacts';
 
 export default function DashboardDocentePage() {
   const [periodId, setPeriodId] = useState('');
   const [dashboard, setDashboard] = useState<DashboardDocente | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [cargando, setCargando] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    setCargando(true);
-    const resultado = await obtenerDashboardDocente(periodId.trim());
-    setCargando(false);
-    if (resultado.ok) {
-      setDashboard(resultado.dashboard);
+    setLoading(true);
+    const result = await fetchTeacherDashboard(periodId.trim());
+    setLoading(false);
+    if (result.ok) {
+      setDashboard(result.dashboard);
     } else {
       setDashboard(null);
-      setError(resultado.mensaje);
+      setError(result.message);
     }
   }
 
@@ -39,8 +40,8 @@ export default function DashboardDocentePage() {
             required
           />
         </label>
-        <button type="submit" disabled={cargando}>
-          {cargando ? 'Consultando…' : 'Ver avance'}
+        <button type="submit" disabled={loading}>
+          {loading ? 'Consultando…' : 'Ver avance'}
         </button>
       </form>
 
@@ -69,7 +70,7 @@ export default function DashboardDocentePage() {
                   {dashboard.students.map((alumno) => (
                     <tr key={alumno.studentId}>
                       <td>{alumno.name}</td>
-                      <td>{alumno.completedContacts}/3</td>
+                      <td>{alumno.completedContacts}/{REQUIRED_CONTACTS}</td>
                     </tr>
                   ))}
                 </tbody>

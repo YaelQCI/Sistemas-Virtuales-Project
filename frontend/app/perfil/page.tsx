@@ -2,20 +2,20 @@
 
 import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
-import { DatosPerfil, PerfilAlumno, guardarPerfil, obtenerPerfil } from '../lib/perfil';
+import { DatosPerfil, StudentProfile, guardarPerfil, obtenerPerfil } from '../lib/perfil';
 
 const SIN_DATO = 'Sin registrar';
 
 export default function PerfilPage() {
-  const [perfil, setPerfil] = useState<PerfilAlumno | null>(null);
+  const [perfil, setPerfil] = useState<StudentProfile | null>(null);
   const [matricula, setMatricula] = useState('');
   const [carrera, setCarrera] = useState('');
   const [semestre, setSemestre] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [mensaje, setMensaje] = useState<string | null>(null);
-  const [enviando, setEnviando] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
 
-  function cargar(datos: PerfilAlumno) {
+  function cargar(datos: StudentProfile) {
     setPerfil(datos);
     setMatricula(datos.matricula ?? '');
     setCarrera(datos.carrera ?? '');
@@ -23,11 +23,11 @@ export default function PerfilPage() {
   }
 
   useEffect(() => {
-    obtenerPerfil().then((resultado) => {
-      if (resultado.ok) {
-        cargar(resultado.perfil);
+    obtenerPerfil().then((result) => {
+      if (result.ok) {
+        cargar(result.perfil);
       } else {
-        setError(resultado.mensaje);
+        setError(result.message);
       }
     });
   }, []);
@@ -35,16 +35,16 @@ export default function PerfilPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    setMensaje(null);
-    setEnviando(true);
+    setMessage(null);
+    setSending(true);
     const datos: DatosPerfil = { matricula, carrera, semestre: Number(semestre) };
-    const resultado = await guardarPerfil(datos);
-    setEnviando(false);
-    if (resultado.ok) {
-      cargar(resultado.perfil);
-      setMensaje('Perfil guardado correctamente.');
+    const result = await guardarPerfil(datos);
+    setSending(false);
+    if (result.ok) {
+      cargar(result.perfil);
+      setMessage('Perfil guardado correctamente.');
     } else {
-      setError(resultado.mensaje);
+      setError(result.message);
     }
   }
 
@@ -73,7 +73,7 @@ export default function PerfilPage() {
           </section>
 
           <h2>Editar datos</h2>
-          {mensaje && <p role="status">{mensaje}</p>}
+          {message && <p role="status">{message}</p>}
           <form onSubmit={handleSubmit}>
             <label>
               Matrícula
@@ -110,8 +110,8 @@ export default function PerfilPage() {
                 required
               />
             </label>
-            <button type="submit" disabled={enviando}>
-              {enviando ? 'Guardando…' : 'Guardar perfil'}
+            <button type="submit" disabled={sending}>
+              {sending ? 'Guardando…' : 'Guardar perfil'}
             </button>
           </form>
         </>

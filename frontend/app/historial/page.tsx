@@ -15,13 +15,13 @@ export default function HistorialPage() {
     if (!tutoria.pdfUrl) return;
     setError(null);
     setDescargando(tutoria.id);
-    const resultado = await descargarPdf(tutoria.pdfUrl);
+    const result = await descargarPdf(tutoria.pdfUrl);
     setDescargando(null);
-    if (!resultado.ok) {
-      setError(resultado.mensaje);
+    if (!result.ok) {
+      setError(result.message);
       return;
     }
-    const url = URL.createObjectURL(resultado.blob);
+    const url = URL.createObjectURL(result.blob);
     const enlace = document.createElement('a');
     enlace.href = url;
     enlace.download = `tutoria-contacto-${tutoria.contactNumber}.pdf`;
@@ -32,11 +32,11 @@ export default function HistorialPage() {
   }
 
   useEffect(() => {
-    obtenerHistorial().then((resultado) => {
-      if (resultado.ok) {
-        setHistorial(resultado.historial);
+    obtenerHistorial().then((result) => {
+      if (result.ok) {
+        setHistorial(result.historial);
       } else {
-        setError(resultado.mensaje);
+        setError(result.message);
       }
     });
   }, []);

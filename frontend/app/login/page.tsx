@@ -7,19 +7,19 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [enviando, setEnviando] = useState(false);
+  const [sending, setSending] = useState(false);
   const [sesionIniciada, setSesionIniciada] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    setEnviando(true);
-    const resultado = await iniciarSesion(email, password);
-    setEnviando(false);
-    if (resultado.ok) {
+    setSending(true);
+    const result = await iniciarSesion(email, password);
+    setSending(false);
+    if (result.ok) {
       setSesionIniciada(true);
     } else {
-      setError(resultado.mensaje);
+      setError(result.message);
     }
   }
 
@@ -51,8 +51,8 @@ export default function LoginPage() {
           />
         </label>
         {error && <p role="alert">{error}</p>}
-        <button type="submit" disabled={enviando}>
-          {enviando ? 'Entrando…' : 'Entrar'}
+        <button type="submit" disabled={sending}>
+          {sending ? 'Entrando…' : 'Entrar'}
         </button>
       </form>
     </main>

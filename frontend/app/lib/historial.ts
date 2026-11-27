@@ -16,7 +16,7 @@ export type HistorialAlumno = {
   tutorias: TutoriaHistorial[];
 };
 
-export type ResultadoHistorial = { ok: true; historial: HistorialAlumno } | { ok: false; mensaje: string };
+export type ResultadoHistorial = { ok: true; historial: HistorialAlumno } | { ok: false; message: string };
 
 const MENSAJE_SIN_SESION = 'Inicie sesión para consultar su historial de tutorías';
 const MENSAJE_SIN_CONEXION = 'No se pudo conectar con el servidor. Intente más tarde';
@@ -24,7 +24,7 @@ const MENSAJE_SIN_CONEXION = 'No se pudo conectar con el servidor. Intente más 
 export async function obtenerHistorial(): Promise<ResultadoHistorial> {
   const token = obtenerAccessToken();
   if (!token) {
-    return { ok: false, mensaje: MENSAJE_SIN_SESION };
+    return { ok: false, message: MENSAJE_SIN_SESION };
   }
 
   let response: Response;
@@ -33,17 +33,17 @@ export async function obtenerHistorial(): Promise<ResultadoHistorial> {
       headers: { Authorization: `Bearer ${token}` },
     });
   } catch {
-    return { ok: false, mensaje: MENSAJE_SIN_CONEXION };
+    return { ok: false, message: MENSAJE_SIN_CONEXION };
   }
 
   const body = await response.json().catch(() => null);
   if (!response.ok) {
-    return { ok: false, mensaje: extraerMensaje(body) || MENSAJE_GENERICO };
+    return { ok: false, message: extraerMensaje(body) || MENSAJE_GENERICO };
   }
   return { ok: true, historial: body as HistorialAlumno };
 }
 
-export type ResultadoDescarga = { ok: true; blob: Blob } | { ok: false; mensaje: string };
+export type ResultadoDescarga = { ok: true; blob: Blob } | { ok: false; message: string };
 
 /**
  * Descarga el PDF de una tutoría con el token de sesión en la cabecera. Un enlace
@@ -52,7 +52,7 @@ export type ResultadoDescarga = { ok: true; blob: Blob } | { ok: false; mensaje:
 export async function descargarPdf(pdfUrl: string): Promise<ResultadoDescarga> {
   const token = obtenerAccessToken();
   if (!token) {
-    return { ok: false, mensaje: MENSAJE_SIN_SESION };
+    return { ok: false, message: MENSAJE_SIN_SESION };
   }
 
   let response: Response;
@@ -61,12 +61,12 @@ export async function descargarPdf(pdfUrl: string): Promise<ResultadoDescarga> {
       headers: { Authorization: `Bearer ${token}` },
     });
   } catch {
-    return { ok: false, mensaje: MENSAJE_SIN_CONEXION };
+    return { ok: false, message: MENSAJE_SIN_CONEXION };
   }
 
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    return { ok: false, mensaje: extraerMensaje(body) || MENSAJE_GENERICO };
+    return { ok: false, message: extraerMensaje(body) || MENSAJE_GENERICO };
   }
   return { ok: true, blob: await response.blob() };
 }

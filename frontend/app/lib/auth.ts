@@ -2,7 +2,7 @@ export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000
 
 const TOKENS_KEY = 'tutorias.sesion';
 
-export type ResultadoLogin = { ok: true } | { ok: false; mensaje: string };
+export type ResultadoLogin = { ok: true } | { ok: false; message: string };
 
 const MENSAJE_SIN_CONEXION = 'No se pudo conectar con el servidor. Intente más tarde';
 export const MENSAJE_GENERICO = 'No se pudo iniciar sesión. Intente de nuevo';
@@ -25,12 +25,12 @@ export async function iniciarSesion(email: string, password: string): Promise<Re
       body: JSON.stringify({ email, password }),
     });
   } catch {
-    return { ok: false, mensaje: MENSAJE_SIN_CONEXION };
+    return { ok: false, message: MENSAJE_SIN_CONEXION };
   }
 
   const body = await response.json().catch(() => null);
   if (!response.ok) {
-    return { ok: false, mensaje: extraerMensaje(body) };
+    return { ok: false, message: extraerMensaje(body) };
   }
 
   guardarTokens(body);

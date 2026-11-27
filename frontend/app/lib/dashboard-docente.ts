@@ -6,7 +6,7 @@ export type AvanceAlumno = {
   completedContacts: number;
 };
 
-export type AlumnoSinTutorias = {
+export type StudentWithoutTutorias = {
   studentId: string;
   name: string;
 };
@@ -19,21 +19,21 @@ export type TutoriasDelMes = {
 export type DashboardDocente = {
   periodId: string;
   students: AvanceAlumno[];
-  studentsWithoutTutorias: AlumnoSinTutorias[];
+  studentsWithoutTutorias: StudentWithoutTutorias[];
   tutoriasPorMes: TutoriasDelMes[];
   totalHours: number;
   averageHoursPerStudent: number;
 };
 
-export type ResultadoDashboard = { ok: true; dashboard: DashboardDocente } | { ok: false; mensaje: string };
+export type ResultadoDashboard = { ok: true; dashboard: DashboardDocente } | { ok: false; message: string };
 
 const MENSAJE_SIN_SESION = 'Inicie sesión para ver su dashboard';
 const MENSAJE_SIN_CONEXION = 'No se pudo conectar con el servidor. Intente más tarde';
 
-export async function obtenerDashboardDocente(periodId: string): Promise<ResultadoDashboard> {
+export async function fetchTeacherDashboard(periodId: string): Promise<ResultadoDashboard> {
   const token = obtenerAccessToken();
   if (!token) {
-    return { ok: false, mensaje: MENSAJE_SIN_SESION };
+    return { ok: false, message: MENSAJE_SIN_SESION };
   }
 
   let response: Response;
@@ -42,12 +42,12 @@ export async function obtenerDashboardDocente(periodId: string): Promise<Resulta
       headers: { Authorization: `Bearer ${token}` },
     });
   } catch {
-    return { ok: false, mensaje: MENSAJE_SIN_CONEXION };
+    return { ok: false, message: MENSAJE_SIN_CONEXION };
   }
 
   const body = await response.json().catch(() => null);
   if (!response.ok) {
-    return { ok: false, mensaje: extraerMensaje(body) || MENSAJE_GENERICO };
+    return { ok: false, message: extraerMensaje(body) || MENSAJE_GENERICO };
   }
   return { ok: true, dashboard: body as DashboardDocente };
 }
