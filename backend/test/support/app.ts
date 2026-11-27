@@ -17,7 +17,7 @@ export interface SeedUser {
 
 export interface TestApp {
   app: INestApplication;
-  seed: (user: SeedUser) => Promise<void>;
+  seed: (user: SeedUser) => Promise<string>;
   close: () => Promise<void>;
 }
 
@@ -45,13 +45,14 @@ export async function createTestApp(): Promise<TestApp> {
   return {
     app,
     seed: async (user) => {
-      await app.get(UsersService).create({
+      const created = await app.get(UsersService).create({
         email: user.email,
         password: user.password,
         name: user.name ?? 'Usuario de prueba',
         role: user.role ?? UserRole.ALUMNO,
         active: user.active ?? true,
       });
+      return created.id;
     },
     close: async () => {
       if (app.get(DataSource).isInitialized) {
