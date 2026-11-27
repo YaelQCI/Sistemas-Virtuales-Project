@@ -30,6 +30,10 @@ export class Tutoria {
   @Column({ type: 'text' })
   summary: string;
 
+  /** Referencia relativa al FILE_STORAGE_PATH del PDF adjunto; null si no hay adjunto. */
+  @Column({ name: 'pdf_path', type: 'varchar', length: 255, nullable: true })
+  pdfPath: string | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 

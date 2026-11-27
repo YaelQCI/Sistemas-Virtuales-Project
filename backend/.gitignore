@@ -3,3 +3,6 @@ dist
 .env
 .pgdata
 *.log
+
+# Archivos subidos (PDF de tutorías)
+storage
