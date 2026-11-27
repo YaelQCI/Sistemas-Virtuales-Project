@@ -45,5 +45,35 @@ describe('Periodos (e2e, API HTTP + PostgreSQL real)', () => {
         status: 'abierto',
       });
     });
+
+    it('rechaza un periodo cuya fecha de fin no es posterior a la de inicio, con mensaje en español', async () => {
+      const adminToken = await tokenFor('admin-fechas@upslp.edu.mx', UserRole.ADMIN);
+
+      const sameDay = await http()
+        .post('/periods')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ ...periodBody, startDate: '2026-08-01', endDate: '2026-08-01' });
+      const before = await http()
+        .post('/periods')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ ...periodBody, startDate: '2026-08-01', endDate: '2026-07-31' });
+
+      expect(sameDay.status).toBe(400);
+      expect(sameDay.body.message).toEqual(['La fecha de fin debe ser posterior a la de inicio']);
+      expect(before.status).toBe(400);
+      expect(before.body.message).toEqual(['La fecha de fin debe ser posterior a la de inicio']);
+    });
+
+    it('rechaza fechas con formato inválido', async () => {
+      const adminToken = await tokenFor('admin-formato@upslp.edu.mx', UserRole.ADMIN);
+
+      const response = await http()
+        .post('/periods')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ ...periodBody, startDate: '01/08/2026' });
+
+      expect(response.status).toBe(400);
+      expect(response.body.message).toEqual(expect.arrayContaining(['La fecha de inicio no es válida']));
+    });
   });
 });
