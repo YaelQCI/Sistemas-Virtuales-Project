@@ -140,4 +140,35 @@ describe('Periodos (e2e, API HTTP + PostgreSQL real)', () => {
       expect(response.body.message).toBe('Periodo no encontrado');
     });
   });
+
+  describe('permisos de gestión de periodos', () => {
+    it('alumnos y docentes no pueden crear, listar ni cerrar periodos, y el periodo no cambia', async () => {
+      const adminToken = await tokenFor('admin-permisos@upslp.edu.mx', UserRole.ADMIN);
+      const created = await http().post('/periods').set('Authorization', `Bearer ${adminToken}`).send(periodBody);
+
+      for (const role of [UserRole.ALUMNO, UserRole.DOCENTE]) {
+        const token = await tokenFor(`${role}-permisos@upslp.edu.mx`, role);
+
+        const create = await http().post('/periods').set('Authorization', `Bearer ${token}`).send(periodBody);
+        const list = await http().get('/periods').set('Authorization', `Bearer ${token}`);
+        const close = await http()
+          .post(`/periods/${created.body.id}/close`)
+          .set('Authorization', `Bearer ${token}`);
+
+        expect(create.status).toBe(403);
+        expect(list.status).toBe(403);
+        expect(close.status).toBe(403);
+        expect(close.body.message).toBe('No tiene permiso para realizar esta acción');
+      }
+
+      const after = await http().get('/periods').set('Authorization', `Bearer ${adminToken}`);
+      expect(after.body).toEqual([expect.objectContaining({ id: created.body.id, status: 'abierto' })]);
+    });
+
+    it('sin sesión no se puede gestionar periodos', async () => {
+      const response = await http().get('/periods');
+
+      expect(response.status).toBe(401);
+    });
+  });
 });
