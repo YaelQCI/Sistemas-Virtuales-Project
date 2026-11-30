@@ -25,3 +25,12 @@ export function toTutoriaResponse(tutoria: Tutoria): TutoriaResponse {
     summary: tutoria.summary,
   };
 }
+
+/** Tutoría como la consulta el docente asignado. */
+export interface TeacherTutoriaResponse extends TutoriaResponse {
+  /** Docente que la registró; puede no ser quien consulta. */
+  teacherName: string;
+  hasPdf: boolean;
+  /** Quien consulta puede editarla y adjuntar o reemplazar su PDF. */
+  canEdit: boolean;
+}
