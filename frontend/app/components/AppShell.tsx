@@ -59,11 +59,11 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
 
   return (
     <CurrentUserContext.Provider value={user}>
-      <header className="border-b border-slate-200 bg-white">
+      <header className="border-b-4 border-orangeupslp bg-blueupslp">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 px-4 py-3">
           <div>
-            <p className="font-semibold text-slate-900">Tutorías UPSLP</p>
-            <p className="text-xs text-slate-500">
+            <p className="font-semibold text-white">Tutorías UPSLP</p>
+            <p className="text-xs text-slate-300">
               {user.name} · {label}
             </p>
           </div>
@@ -87,7 +87,7 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
                 href={link.href}
                 aria-current={pathname === link.href ? 'page' : undefined}
                 onClick={() => setMenuOpen(false)}
-                className="rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 aria-[current=page]:bg-blue-50 aria-[current=page]:font-medium aria-[current=page]:text-blue-900"
+                className="rounded-md px-3 py-2 text-sm text-white hover:bg-blueA aria-[current=page]:bg-blueA aria-[current=page]:font-medium aria-[current=page]:text-orangeupslp-light"
               >
                 {link.label}
               </Link>

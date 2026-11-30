@@ -40,7 +40,7 @@ function PeriodHistory({ periodId }: { periodId: string }) {
             <p className="mb-2 text-sm text-slate-500">contactos completados</p>
             <progress
               aria-label="Avance del periodo"
-              className="w-full accent-blue-800"
+              className="w-full accent-orangeupslp"
               value={data.avance.contactosCompletados}
               max={data.avance.contactosTotales}
             />

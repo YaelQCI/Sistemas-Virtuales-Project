@@ -1,0 +1,7 @@
+FROM postgres:17.12-alpine3.24
+ENV POSTGRES_USER=user
+ENV POSTGRES_DB=projectdb
+
+EXPOSE 5432
+VOLUME ["/var/lib/postgresql/data"]
+

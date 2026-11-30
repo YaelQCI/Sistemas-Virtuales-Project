@@ -1,1 +1,8 @@
 @import "tailwindcss";
+
+@theme {
+  --color-blueupslp: #071950;
+  --color-blueA: #003f7c;
+  --color-orangeupslp: #E77817;
+  --color-orangeupslp-light: #F2994A;
+}

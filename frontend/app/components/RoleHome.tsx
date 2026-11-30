@@ -17,9 +17,9 @@ export function RoleHome() {
           <li key={option.href}>
             <Link
               href={option.href}
-              className="block h-full rounded-lg border border-slate-200 bg-white p-4 hover:border-blue-700"
+              className="block h-full rounded-lg border border-slate-200 bg-white p-4 hover:border-orangeupslp"
             >
-              <span className="font-medium text-blue-900">{option.label}</span>
+              <span className="font-medium text-blueA">{option.label}</span>
               <span className="block text-sm text-slate-600">{option.description}</span>
             </Link>
           </li>

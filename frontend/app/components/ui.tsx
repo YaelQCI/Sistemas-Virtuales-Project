@@ -3,20 +3,20 @@ import type { ComponentProps, ReactNode } from 'react';
 /** Piezas de diseño compartidas por todas las pantallas. */
 
 export function PageTitle({ children }: { children: ReactNode }) {
-  return <h1 className="text-2xl font-semibold text-slate-900">{children}</h1>;
+  return <h1 className="text-2xl font-semibold text-blueupslp">{children}</h1>;
 }
 
 export function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="rounded-lg border border-slate-200 bg-white p-4 sm:p-6">
-      {title && <h2 className="mb-3 text-lg font-medium text-slate-900">{title}</h2>}
+      {title && <h2 className="mb-3 text-lg font-medium text-blueupslp">{title}</h2>}
       {children}
     </section>
   );
 }
 
 const BUTTON_STYLES = {
-  primary: 'bg-blue-800 text-white hover:bg-blue-900',
+  primary: 'bg-blueA text-white hover:bg-blueupslp',
   secondary: 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-100',
   danger: 'bg-red-700 text-white hover:bg-red-800',
 };
@@ -38,7 +38,7 @@ export function Button({
 
 // text-base en celular evita que iOS haga zoom al enfocar el campo.
 const CONTROL =
-  'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:border-blue-700 focus:outline-2 focus:outline-blue-700 sm:text-sm';
+  'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:border-blueA focus:outline-2 focus:outline-blueA sm:text-sm';
 
 function Labeled({ label, children }: { label: string; children: ReactNode }) {
   return (
