@@ -58,6 +58,10 @@ export class UsersService {
     return user;
   }
 
+  findAll(): Promise<User[]> {
+    return this.users.find({ order: { name: 'ASC', email: 'ASC' } });
+  }
+
   findByEmail(email: string): Promise<User | null> {
     return this.users.findOneBy({ email: email.trim().toLowerCase() });
   }
