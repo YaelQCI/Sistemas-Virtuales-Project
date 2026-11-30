@@ -2,7 +2,7 @@ import request from 'supertest';
 import { createTestApp, TestApp } from './support/app';
 import { UserRole } from '../src/users/user-role.enum';
 
-describe('Alta y desactivación de cuentas por admin (e2e, API HTTP + PostgreSQL real)', () => {
+describe('Gestión de cuentas por admin (e2e, API HTTP + PostgreSQL real)', () => {
   let testApp: TestApp;
 
   beforeEach(async () => {
@@ -25,6 +25,9 @@ describe('Alta y desactivación de cuentas por admin (e2e, API HTTP + PostgreSQL
 
   const createAccount = (token: string, body: Record<string, unknown>) =>
     http().post('/accounts').set('Authorization', `Bearer ${token}`).send(body);
+
+  const listAccounts = (token: string) =>
+    http().get('/accounts').set('Authorization', `Bearer ${token}`);
 
   const deactivate = (token: string, id: string) =>
     http().patch(`/accounts/${id}/deactivate`).set('Authorization', `Bearer ${token}`);
@@ -103,6 +106,39 @@ describe('Alta y desactivación de cuentas por admin (e2e, API HTTP + PostgreSQL
     });
   });
 
+  describe('lista de cuentas', () => {
+    it('un admin ve todas las cuentas ordenadas por nombre, con rol y estado y sin datos de contraseña', async () => {
+      const seed = (email: string, name: string, role: UserRole, active = true) =>
+        testApp.seed({ email, password: 'Contrasena-123', name, role, active });
+      const adminId = await seed('admin@upslp.edu.mx', 'Carla Admin', UserRole.ADMIN);
+      const alumnoId = await seed('alumno@upslp.edu.mx', 'Ana Alumna', UserRole.ALUMNO);
+      const docenteId = await seed('docente@upslp.edu.mx', 'Beto Docente', UserRole.DOCENTE, false);
+
+      const response = await listAccounts(await tokenFor('admin@upslp.edu.mx', 'Contrasena-123'));
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual([
+        { id: alumnoId, email: 'alumno@upslp.edu.mx', name: 'Ana Alumna', role: 'alumno', active: true },
+        { id: docenteId, email: 'docente@upslp.edu.mx', name: 'Beto Docente', role: 'docente', active: false },
+        { id: adminId, email: 'admin@upslp.edu.mx', name: 'Carla Admin', role: 'admin', active: true },
+      ]);
+    });
+
+    it('solo el admin puede listar las cuentas', async () => {
+      const { docente, alumno } = await seedSessions();
+
+      for (const token of [docente, alumno]) {
+        const response = await listAccounts(token);
+        expect(response.status).toBe(403);
+        expect(response.body.message).toBe('No tiene permiso para realizar esta acción');
+      }
+
+      const anonymous = await http().get('/accounts');
+      expect(anonymous.status).toBe(401);
+      expect(anonymous.body.message).toBe('Se requiere iniciar sesión para continuar');
+    });
+  });
+
   describe('desactivación de cuentas', () => {
     it('un admin desactiva una cuenta y esa cuenta ya no puede iniciar sesión', async () => {
       const { admin } = await seedSessions();
@@ -143,6 +179,20 @@ describe('Alta y desactivación de cuentas por admin (e2e, API HTTP + PostgreSQL
         role: 'docente',
         active: false,
       });
+    });
+
+    it('un admin no puede desactivar su propia cuenta y sigue pudiendo iniciar sesión', async () => {
+      const id = await testApp.seed({ email: 'yo@upslp.edu.mx', password: 'Contrasena-123', role: UserRole.ADMIN });
+      const admin = await tokenFor('yo@upslp.edu.mx', 'Contrasena-123');
+
+      // El mismo identificador en mayúsculas sigue siendo la propia cuenta.
+      for (const own of [id, id.toUpperCase()]) {
+        const response = await deactivate(admin, own);
+        expect(response.status).toBe(409);
+        expect(response.body.message).toBe('No puede desactivar su propia cuenta');
+      }
+
+      expect((await login('yo@upslp.edu.mx', 'Contrasena-123')).status).toBe(201);
     });
 
     it('desactivar una cuenta que no existe responde 404 con mensaje en español', async () => {

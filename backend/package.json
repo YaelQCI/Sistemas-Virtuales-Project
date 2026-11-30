@@ -10,6 +10,7 @@
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
     "db:start": "node scripts/start-postgres.mjs",
+    "create:admin": "ts-node src/cli/create-admin.ts",
     "test:e2e": "jest --config test/jest-e2e.json --runInBand"
   },
   "dependencies": {
