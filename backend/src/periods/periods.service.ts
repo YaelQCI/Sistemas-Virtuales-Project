@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { isUniqueViolation } from '../database/unique-violation';
 import { CreatePeriodDto } from './dto/create-period.dto';
 import { Period } from './period.entity';
 import { PeriodStatus } from './period-status.enum';
@@ -8,6 +9,7 @@ import { PeriodStatus } from './period-status.enum';
 const FECHA_NO_VALIDA_INICIO = 'La fecha de inicio no es válida';
 const FECHA_NO_VALIDA_FIN = 'La fecha de fin no es válida';
 const FIN_ANTES_DE_INICIO = 'La fecha de fin debe ser posterior a la de inicio';
+const OPEN_PERIOD_EXISTS = 'Ya hay un periodo abierto. Ciérrelo antes de crear otro';
 
 /** Comprueba que la fecha YYYY-MM-DD exista en el calendario (rechaza p. ej. 2026-02-30). */
 function isRealDate(fecha: string): boolean {
@@ -46,6 +48,12 @@ export class PeriodsService {
       endDate: input.endDate,
       status: PeriodStatus.ABIERTO,
     });
-    return this.periods.save(period);
+    try {
+      return await this.periods.save(period);
+    } catch (error) {
+      // El índice único parcial permite un solo periodo abierto, aun con altas simultáneas.
+      if (isUniqueViolation(error)) throw new ConflictException(OPEN_PERIOD_EXISTS);
+      throw error;
+    }
   }
 }

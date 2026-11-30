@@ -12,7 +12,9 @@ import { PeriodResponse, toPeriodResponse } from './period-response';
 export class PeriodsController {
   constructor(private readonly periods: PeriodsService) {}
 
+  /** Todos los roles consultan los periodos; crearlos y cerrarlos sigue siendo del admin. */
   @Get()
+  @Roles(UserRole.ADMIN, UserRole.DOCENTE, UserRole.ALUMNO)
   async list(): Promise<PeriodResponse[]> {
     return (await this.periods.list()).map(toPeriodResponse);
   }

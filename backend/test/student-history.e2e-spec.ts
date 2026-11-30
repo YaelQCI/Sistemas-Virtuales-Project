@@ -115,10 +115,11 @@ describe('Historial del alumno (e2e, API HTTP + PostgreSQL real)', () => {
   it('sin periodId usa el periodo de la asignación más reciente del alumno', async () => {
     const { admin, docente, alumno, alumnoId, docenteId } = await seedPeople();
     const periodoAnterior = await crearPeriodo(admin, '2026-A');
-    const periodoActual = await crearPeriodo(admin, '2027-A');
     await asignar(admin, { periodId: periodoAnterior, studentId: alumnoId, teacherId: docenteId });
-    await asignar(admin, { periodId: periodoActual, studentId: alumnoId, teacherId: docenteId });
     await registrar(docente, tutoriaValida(periodoAnterior, alumnoId, { contactNumber: 1 }));
+    await http().post(`/periods/${periodoAnterior}/close`).set('Authorization', `Bearer ${admin}`);
+    const periodoActual = await crearPeriodo(admin, '2027-A');
+    await asignar(admin, { periodId: periodoActual, studentId: alumnoId, teacherId: docenteId });
     await registrar(docente, tutoriaValida(periodoActual, alumnoId, { contactNumber: 2 }));
 
     const response = await consultarHistorial(alumno);
