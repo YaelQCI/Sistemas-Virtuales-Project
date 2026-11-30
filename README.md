@@ -74,6 +74,13 @@ npm run create:admin   # pide correo, nombre y contraseña (mínimo 8 caracteres
 
 Aplica las migraciones pendientes, así que funciona en una base vacía. No hay contraseñas por defecto.
 
+## Actualizar una base con datos
+
+Solo puede haber un periodo abierto. Si la base tiene varios, la migración `EnforceSingleOpenPeriod`
+(se aplica al arrancar el backend) conserva el que contiene la fecha de hoy y, si ninguno la contiene,
+el de inicio más reciente. **Cierra los demás de forma irreversible**: no hay forma de reabrirlos desde
+el sistema y revertir la migración tampoco lo hace. Respalde la base antes de actualizar.
+
 Cuentas (solo admin): `GET /accounts`, `POST /accounts` y `PATCH /accounts/:id/deactivate`. Un admin no
 puede desactivar su propia cuenta.
 
