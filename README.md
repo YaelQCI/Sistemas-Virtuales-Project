@@ -26,7 +26,7 @@ Variables de entorno (`backend/.env`, ver `backend/.env.example`):
 | `FILE_STORAGE_PATH`| Obligatoria. Carpeta donde se guardan los PDF de tutorías; sin ella el backend no arranca. |
 | `JWT_SECRET`       | Secreto para firmar los JWT de acceso (24 h) y renovación (7 días).      |
 | `FRONTEND_ORIGIN`  | Origen del frontend permitido por CORS (por defecto `http://localhost:3000`). |
-| `PORT`             | Puerto HTTP del backend (opcional, 3000 por defecto).                    |
+| `PORT`             | Puerto HTTP del backend (opcional, 3001 por defecto; el 3000 es del frontend). |
 
 No suba `.env` al repositorio.
 
@@ -69,7 +69,13 @@ Las pruebas e2e usan la API HTTP y una base PostgreSQL nueva en cada ejecución,
 ```bash
 cd frontend
 npm install
-cp .env.example .env.local   # opcional: NEXT_PUBLIC_API_URL (por defecto http://localhost:3000)
+cp .env.example .env.local   # opcional: NEXT_PUBLIC_API_URL (por defecto http://localhost:3001)
 npm run dev            # desarrollo, http://localhost:3000 (pantalla de login en /login)
 npm run build          # compilación
 ```
+
+Cada rol llega a su inicio tras iniciar sesión: admin en `/admin`, docente en `/teacher` y alumno en
+`/student`. La sesión se renueva sola mientras el token de renovación (7 días) sea válido.
+
+Si ya tenía un `backend/.env` con `PORT=3000` o un `frontend/.env.local` que apunte al puerto 3000,
+cámbielos a 3001.
