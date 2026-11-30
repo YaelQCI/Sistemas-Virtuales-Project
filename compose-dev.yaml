@@ -24,7 +24,7 @@ services:
       - "3001:3001"
     volumes:
       - ./backend:/usr/src/app
-      - /usr/src/app/node_modules   # conserva los node_modules de la imagen
+      - /usr/src/app/node_modules
       - storage:/usr/src/app/storage
     depends_on:
       db:
