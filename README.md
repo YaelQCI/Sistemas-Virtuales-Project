@@ -64,6 +64,19 @@ Autenticación:
 
 Las pruebas e2e usan la API HTTP y una base PostgreSQL nueva en cada ejecución, que se elimina al terminar.
 
+## Primer administrador
+
+Con PostgreSQL activo y `backend/.env` configurado, dentro de `backend/`:
+
+```bash
+npm run create:admin   # pide correo, nombre y contraseña (mínimo 8 caracteres)
+```
+
+Aplica las migraciones pendientes, así que funciona en una base vacía. No hay contraseñas por defecto.
+
+Cuentas (solo admin): `GET /accounts`, `POST /accounts` y `PATCH /accounts/:id/deactivate`. Un admin no
+puede desactivar su propia cuenta.
+
 ## Frontend
 
 ```bash

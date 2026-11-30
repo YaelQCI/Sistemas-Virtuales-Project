@@ -32,12 +32,14 @@ export const TEST_JWT_SECRET = 'secreto-de-prueba-largo-y-aleatorio';
  * Levanta la aplicación Nest completa contra una base PostgreSQL nueva.
  * Las pruebas solo interactúan con la API HTTP; `seed` usa el servicio de
  * usuarios solo para preparar datos iniciales.
+ *
+ * Con `existing` usa una base ya creada (y la elimina al cerrar).
  */
-export async function createTestApp(): Promise<TestApp> {
+export async function createTestApp(existing?: CleanDatabase): Promise<TestApp> {
   const adminDatabaseUrl = process.env.DATABASE_URL;
   const previousStoragePath = process.env.FILE_STORAGE_PATH;
   const storageDir = mkdtempSync(join(tmpdir(), 'tutorias-e2e-pdf-'));
-  const database: CleanDatabase = await createCleanDatabase();
+  const database = existing ?? (await createCleanDatabase());
   process.env.DATABASE_URL = database.url;
   process.env.JWT_SECRET = TEST_JWT_SECRET;
   process.env.FILE_STORAGE_PATH = storageDir;
