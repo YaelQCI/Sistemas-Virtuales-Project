@@ -131,12 +131,13 @@ describe('Dashboard del admin (e2e, API HTTP + PostgreSQL real)', () => {
     const { admin, tokenA, docenteA, alumnos } = await seedPeriodo();
     const [a1] = alumnos;
     const periodoA = await crearPeriodo(admin, '2026-A');
-    const periodoB = await crearPeriodo(admin, '2026-B');
     await asignar(admin, { periodId: periodoA, studentId: a1, teacherId: docenteA });
-    await asignar(admin, { periodId: periodoB, studentId: a1, teacherId: docenteA });
     await registrar(tokenA, tutoria(periodoA, a1, 1));
     await registrar(tokenA, tutoria(periodoA, a1, 2));
     await registrar(tokenA, tutoria(periodoA, a1, 3));
+    await http().post(`/periods/${periodoA}/close`).set('Authorization', `Bearer ${admin}`);
+    const periodoB = await crearPeriodo(admin, '2026-B');
+    await asignar(admin, { periodId: periodoB, studentId: a1, teacherId: docenteA });
 
     const enA = await dashboardAdmin(admin, periodoA);
     const enB = await dashboardAdmin(admin, periodoB);

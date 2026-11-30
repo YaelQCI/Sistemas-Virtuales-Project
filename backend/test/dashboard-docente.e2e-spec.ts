@@ -127,13 +127,14 @@ describe('Dashboard del docente (e2e, API HTTP + PostgreSQL real)', () => {
   it('solo usa datos del periodo seleccionado', async () => {
     const { admin, docenteA, ana } = await seedPeople();
     const primavera = await crearPeriodo(admin, '2026-A', '2026-01-10', '2026-06-15');
-    const otono = await crearPeriodo(admin, '2026-B', '2026-08-01', '2026-12-15');
     await asignar(admin, { periodId: primavera, studentId: ana, teacherId: docenteA });
-    await asignar(admin, { periodId: otono, studentId: ana, teacherId: docenteA });
     const tokenDocente = await tokenFor('docente-a@upslp.edu.mx');
     await registrar(tokenDocente, tutoria(primavera, ana, 1));
     await registrar(tokenDocente, tutoria(primavera, ana, 2));
     await registrar(tokenDocente, tutoria(primavera, ana, 3));
+    await http().post(`/periods/${primavera}/close`).set('Authorization', `Bearer ${admin}`);
+    const otono = await crearPeriodo(admin, '2026-B', '2026-08-01', '2026-12-15');
+    await asignar(admin, { periodId: otono, studentId: ana, teacherId: docenteA });
 
     const enOtono = await dashboard(tokenDocente, `?periodId=${otono}`);
     const enPrimavera = await dashboard(tokenDocente, `?periodId=${primavera}`);
@@ -231,11 +232,12 @@ describe('Dashboard del docente (e2e, API HTTP + PostgreSQL real)', () => {
   it('excluye de las métricas las tutorías de otros periodos', async () => {
     const { admin, docenteA, ana } = await seedPeople();
     const primavera = await crearPeriodo(admin, '2026-A', '2026-01-10', '2026-06-15');
-    const otono = await crearPeriodo(admin, '2026-B', '2026-08-01', '2026-12-15');
     await asignar(admin, { periodId: primavera, studentId: ana, teacherId: docenteA });
-    await asignar(admin, { periodId: otono, studentId: ana, teacherId: docenteA });
     const tokenDocente = await tokenFor('docente-a@upslp.edu.mx');
     await registrar(tokenDocente, { ...tutoria(primavera, ana, 1), date: '2026-03-10', durationMinutes: 120 });
+    await http().post(`/periods/${primavera}/close`).set('Authorization', `Bearer ${admin}`);
+    const otono = await crearPeriodo(admin, '2026-B', '2026-08-01', '2026-12-15');
+    await asignar(admin, { periodId: otono, studentId: ana, teacherId: docenteA });
     await registrar(tokenDocente, { ...tutoria(otono, ana, 1), date: '2026-09-10', durationMinutes: 30 });
 
     const response = await dashboard(tokenDocente, `?periodId=${otono}`);
