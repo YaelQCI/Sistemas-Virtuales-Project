@@ -52,6 +52,31 @@ describe('Asignaciones por periodo (e2e, API HTTP + PostgreSQL real)', () => {
   const listar = (token: string, query: Record<string, string>) =>
     http().get('/assignments').set('Authorization', `Bearer ${token}`).query(query);
 
+  describe('nombres en las asignaciones', () => {
+    it('el alta, la lista y la reasignación devuelven los nombres del alumno y del docente', async () => {
+      const { admin } = await seedPeople();
+      const nueva = (email: string, name: string, role: UserRole) =>
+        testApp.seed({ email, name, role, password: PASSWORD });
+      const ana = await nueva('ana@upslp.edu.mx', 'Ana Alumna', UserRole.ALUMNO);
+      const dora = await nueva('dora@upslp.edu.mx', 'Dora Docente', UserRole.DOCENTE);
+      const raul = await nueva('raul@upslp.edu.mx', 'Raúl Docente', UserRole.DOCENTE);
+      const periodId = await crearPeriodo(admin);
+
+      const alta = await asignar(admin, { periodId, studentId: ana, teacherId: dora });
+      const lista = await listar(admin, { periodId });
+      const cambio = await http()
+        .patch(`/assignments/${alta.body.id}`)
+        .set('Authorization', `Bearer ${admin}`)
+        .send({ teacherId: raul });
+
+      expect(alta.body).toMatchObject({ studentName: 'Ana Alumna', teacherName: 'Dora Docente' });
+      expect(lista.body).toEqual([
+        expect.objectContaining({ studentName: 'Ana Alumna', teacherName: 'Dora Docente' }),
+      ]);
+      expect(cambio.body).toMatchObject({ studentName: 'Ana Alumna', teacherName: 'Raúl Docente' });
+    });
+  });
+
   describe('alta de asignaciones', () => {
     it('un admin asigna un docente a un alumno dentro de un periodo abierto', async () => {
       const { admin, docenteA, alumno } = await seedPeople();
@@ -65,6 +90,8 @@ describe('Asignaciones por periodo (e2e, API HTTP + PostgreSQL real)', () => {
         periodId,
         studentId: alumno,
         teacherId: docenteA,
+        studentName: 'Usuario de prueba',
+        teacherName: 'Usuario de prueba',
       });
     });
 
@@ -134,7 +161,9 @@ describe('Asignaciones por periodo (e2e, API HTTP + PostgreSQL real)', () => {
       const lista = await listar(admin, { periodId });
 
       expect(response.status).toBe(200);
-      expect(response.body).toEqual({ id: created.body.id, periodId, studentId: alumno, teacherId: docenteB });
+      expect(response.body).toEqual(
+        expect.objectContaining({ id: created.body.id, periodId, studentId: alumno, teacherId: docenteB }),
+      );
       expect(lista.body).toEqual([expect.objectContaining({ studentId: alumno, teacherId: docenteB })]);
     });
 

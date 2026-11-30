@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { hashPassword } from '../auth/password';
 import { User } from './user.entity';
 import { UserRole } from './user-role.enum';
@@ -60,6 +60,12 @@ export class UsersService {
 
   findAll(): Promise<User[]> {
     return this.users.find({ order: { name: 'ASC', email: 'ASC' } });
+  }
+
+  /** Nombre de cada usuario indicado, por identificador. */
+  async findNames(ids: string[]): Promise<Map<string, string>> {
+    const users = await this.users.find({ select: { id: true, name: true }, where: { id: In(ids) } });
+    return new Map(users.map((user) => [user.id, user.name]));
   }
 
   findByEmail(email: string): Promise<User | null> {
