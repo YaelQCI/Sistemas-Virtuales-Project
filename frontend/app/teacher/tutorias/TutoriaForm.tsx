@@ -3,7 +3,7 @@
 import { FormEvent, useState } from 'react';
 import { Button, ErrorMessage, Input, Select, TextArea } from '../../components/ui';
 import { apiRequest } from '../../lib/api';
-import { Tutoria } from '../../lib/tutorias';
+import { DURATION_TOO_LONG, MAX_DURATION_MINUTES, Tutoria } from '../../lib/tutorias';
 
 type Props = {
   /** Sin tutoría, el formulario registra una nueva. */
@@ -56,8 +56,15 @@ export function TutoriaForm({ tutoria, contacts, periodId, studentId, onSaved, o
         type="number"
         name="durationMinutes"
         min={1}
+        max={MAX_DURATION_MINUTES}
         step={1}
         defaultValue={tutoria?.durationMinutes}
+        // El aviso del navegador saldría en su idioma; el límite se explica en español.
+        onInvalid={(e) => {
+          const input = e.currentTarget;
+          input.setCustomValidity(input.validity.rangeOverflow ? DURATION_TOO_LONG : '');
+        }}
+        onInput={(e) => e.currentTarget.setCustomValidity('')}
         required
       />
       <TextArea label="Resumen" name="summary" defaultValue={tutoria?.summary} required />

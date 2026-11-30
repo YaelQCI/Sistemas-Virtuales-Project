@@ -1,5 +1,6 @@
 import { CONTACT_NUMBERS } from '../tutoria-contacts';
-import { IsDateString, IsIn, IsInt, IsNotEmpty, IsString, IsUUID, Matches, MaxLength, Min } from 'class-validator';
+import { IsDateString, IsIn, IsInt, IsNotEmpty, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
+import { DURATION_TOO_LONG, MAX_DURATION_MINUTES } from '../tutoria-duration';
 
 export class CreateTutoriaDto {
   @IsUUID('all', { message: 'El periodo no es válido' })
@@ -22,6 +23,7 @@ export class CreateTutoriaDto {
 
   @IsInt({ message: 'La duración debe ser un número entero de minutos' })
   @Min(1, { message: 'La duración debe ser de al menos 1 minuto' })
+  @Max(MAX_DURATION_MINUTES, { message: DURATION_TOO_LONG })
   durationMinutes: number;
 
   @IsString({ message: 'El resumen no es válido' })

@@ -192,6 +192,26 @@ describe('Registro de tutorías (e2e, API HTTP + PostgreSQL real)', () => {
     expect(porAlumno.status).toBe(403);
   });
 
+  it('rechaza una duración mayor a 480 minutos al registrar y al editar, con mensaje en español', async () => {
+    const { admin, docenteA, alumno } = await seedPeople();
+    const periodId = await crearPeriodo(admin);
+    await asignar(admin, { periodId, studentId: alumno, teacherId: docenteA });
+    const tokenDocente = await tokenFor('docente-a@upslp.edu.mx');
+
+    const tooLong = await registrar(tokenDocente, tutoriaValida(periodId, alumno, { durationMinutes: 3000000000 }));
+    const created = await registrar(tokenDocente, tutoriaValida(periodId, alumno, { durationMinutes: 480 }));
+    const edited = await http()
+      .patch(`/tutorias/${created.body.id}`)
+      .set('Authorization', `Bearer ${tokenDocente}`)
+      .send({ durationMinutes: 481 });
+
+    expect(created.status).toBe(201);
+    for (const response of [tooLong, edited]) {
+      expect(response.status).toBe(400);
+      expect(response.body.message).toContain('La duración no puede ser mayor a 480 minutos');
+    }
+  });
+
   describe('edición y cierre de tutorías', () => {
     const editar = (token: string, id: string, body: Record<string, unknown>) =>
       http().patch(`/tutorias/${id}`).set('Authorization', `Bearer ${token}`).send(body);

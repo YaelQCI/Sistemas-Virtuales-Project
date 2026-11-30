@@ -1,3 +1,7 @@
+/** Mismo máximo que valida la API. */
+export const MAX_DURATION_MINUTES = 480;
+export const DURATION_TOO_LONG = `La duración no puede ser mayor a ${MAX_DURATION_MINUTES} minutos`;
+
 export type TeacherStudent = {
   studentId: string;
   name: string;

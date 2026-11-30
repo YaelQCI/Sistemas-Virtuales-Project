@@ -1,5 +1,6 @@
 import { CONTACT_NUMBERS } from '../tutoria-contacts';
-import { IsDateString, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, Min } from 'class-validator';
+import { IsDateString, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import { DURATION_TOO_LONG, MAX_DURATION_MINUTES } from '../tutoria-duration';
 
 /** Campos editables de una tutoría. El alumno, el periodo y el docente no cambian. */
 export class UpdateTutoriaDto {
@@ -21,6 +22,7 @@ export class UpdateTutoriaDto {
   @IsOptional()
   @IsInt({ message: 'La duración debe ser un número entero de minutos' })
   @Min(1, { message: 'La duración debe ser de al menos 1 minuto' })
+  @Max(MAX_DURATION_MINUTES, { message: DURATION_TOO_LONG })
   durationMinutes?: number;
 
   @IsOptional()
