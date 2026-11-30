@@ -1,0 +1,8 @@
+.gitignore
+.env.example
+.env
+node_modules
+dist
+.pgdata
+*.log
+storage
