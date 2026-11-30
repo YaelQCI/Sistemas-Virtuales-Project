@@ -140,6 +140,23 @@ describe('Adjunto PDF a tutorías (e2e, API HTTP + PostgreSQL real)', () => {
     expect(response.body.message).toBe('Debe adjuntar un archivo PDF');
   });
 
+  it.each([
+    ['en un campo con otro nombre', ['documento']],
+    ['de dos archivos a la vez', ['file', 'file']],
+  ])('rechaza el envío %s con un mensaje en español', async (_descripcion, campos) => {
+    const { tokenDocente, tutoriaId } = await prepararTutoria();
+
+    const peticion = http().post(`/tutorias/${tutoriaId}/pdf`).set('Authorization', `Bearer ${tokenDocente}`);
+    for (const campo of campos) {
+      peticion.attach(campo, PDF_CONTENT, { filename: 'formato.pdf', contentType: 'application/pdf' });
+    }
+    const response = await peticion;
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe('Debe adjuntar un archivo PDF');
+    expect(await referenciaGuardada(tutoriaId)).toBeNull();
+  });
+
   it('rechaza un PDF mayor a 10 MB con un mensaje en español', async () => {
     const { tokenDocente, tutoriaId } = await prepararTutoria();
     const grande = Buffer.concat([PDF_CONTENT, Buffer.alloc(MAX_PDF_BYTES)]);

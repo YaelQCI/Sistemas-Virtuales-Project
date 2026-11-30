@@ -6,12 +6,13 @@ import { REQUIRED_CONTACTS } from '../../lib/contacts';
 import { Tutoria } from '../../lib/tutorias';
 import { useApiData } from '../../lib/useApiData';
 import { TutoriaForm } from './TutoriaForm';
+import { TutoriaPdf } from './TutoriaPdf';
 
 const CONTACT_NUMBERS = Array.from({ length: REQUIRED_CONTACTS }, (_, index) => index + 1);
 
 type Props = { periodId: string; studentId: string; periodOpen: boolean };
 
-/** Tutorías de un alumno en un periodo, con registro y edición. */
+/** Tutorías de un alumno en un periodo, con registro, edición y PDF. */
 export function StudentTutorias({ periodId, studentId, periodOpen }: Props) {
   const {
     data: tutorias,
@@ -63,6 +64,7 @@ export function StudentTutorias({ periodId, studentId, periodOpen }: Props) {
               </p>
               <p className="font-medium break-words text-slate-900">{tutoria.topic}</p>
               <p className="break-words whitespace-pre-wrap">{tutoria.summary}</p>
+              <TutoriaPdf tutoria={tutoria} onUploaded={reload} />
               {tutoria.canEdit ? (
                 <Button variant="secondary" onClick={() => open(tutoria.id)}>
                   Editar
