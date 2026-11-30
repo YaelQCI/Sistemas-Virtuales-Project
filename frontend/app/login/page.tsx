@@ -2,7 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
-import { Button, Card, ErrorMessage, Input, Loading, PageTitle } from '../components/ui';
+import { Brand } from '../components/Brand';
+import { Button, Card, ErrorMessage, Input, Loading } from '../components/ui';
 import { login } from '../lib/api';
 import { ROLES } from '../lib/roles';
 import { useCurrentSession } from '../lib/useCurrentSession';
@@ -37,13 +38,10 @@ export default function LoginPage() {
   const showForm = session.signedOut || session.error !== null;
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-4 p-4">
-      <div>
-        <PageTitle>Iniciar sesión</PageTitle>
-        <p className="text-sm text-slate-600">Sistema de administración de tutorías · UPSLP</p>
-      </div>
+    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 p-4">
+      <Brand />
       {showForm ? (
-        <Card>
+        <Card title="Iniciar sesión">
           <form onSubmit={handleSubmit} className="space-y-4">
             <Input
               label="Correo electrónico"
