@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { Assignment } from '../assignments/assignment.entity';
 import { PERIODO_CERRADO, PERIODO_NO_ENCONTRADO } from '../assignments/assignments.service';
 import { Period } from '../periods/period.entity';
@@ -42,41 +42,32 @@ export class TutoriasService {
     if (!(await this.periods.findOneBy({ id: periodId }))) throw new NotFoundException(PERIODO_NO_ENCONTRADO);
 
     const assignments = await this.assignments.findBy({ periodId, teacherId });
-    const students = await Promise.all(
-      assignments.map(async ({ studentId }) => ({ studentId, name: await this.userName(studentId) })),
-    );
-    return students.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    const names = await this.users.findNames(assignments.map(({ studentId }) => studentId));
+    return assignments
+      .map(({ studentId }) => ({ studentId, name: names.get(studentId) ?? '' }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'es'));
   }
 
   /** Todas las tutorías del alumno en el periodo, las haya registrado quien sea; solo para su docente asignado. */
   async listForStudent(teacherId: string, periodId: string, studentId: string): Promise<TeacherTutoriaResponse[]> {
     const period = await this.periods.findOneBy({ id: periodId });
     if (!period) throw new NotFoundException(PERIODO_NO_ENCONTRADO);
-    await this.requireAssigned(teacherId, periodId, studentId);
-
-    const tutorias = await this.tutorias.find({ where: { periodId, studentId }, order: { contactNumber: 'ASC' } });
-    return Promise.all(
-      tutorias.map(async (tutoria) => ({
-        ...toTutoriaResponse(tutoria),
-        teacherName: await this.userName(tutoria.teacherId),
-        hasPdf: tutoria.pdfPath !== null,
-        canEdit: tutoria.teacherId === teacherId && period.status === PeriodStatus.ABIERTO,
-      })),
-    );
-  }
-
-  private async requireAssigned(teacherId: string, periodId: string, studentId: string): Promise<void> {
     if (!(await this.isAssigned(teacherId, periodId, studentId))) {
       throw new ForbiddenException(ALUMNO_NO_ASIGNADO_A_DOCENTE);
     }
+
+    const tutorias = await this.tutorias.find({ where: { periodId, studentId }, order: { contactNumber: 'ASC' } });
+    const names = await this.users.findNames(tutorias.map((tutoria) => tutoria.teacherId));
+    return tutorias.map((tutoria) => ({
+      ...toTutoriaResponse(tutoria),
+      teacherName: names.get(tutoria.teacherId) ?? '',
+      hasPdf: tutoria.pdfPath !== null,
+      canEdit: tutoria.teacherId === teacherId && period.status === PeriodStatus.ABIERTO,
+    }));
   }
 
   private isAssigned(teacherId: string, periodId: string, studentId: string): Promise<boolean> {
     return this.assignments.existsBy({ periodId, studentId, teacherId });
-  }
-
-  private async userName(userId: string): Promise<string> {
-    return (await this.users.findById(userId))?.name ?? '';
   }
 
   /**
@@ -101,99 +92,118 @@ export class TutoriasService {
 
   /** Adjunta (o reemplaza) el PDF de una tutoría propia de un periodo abierto. */
   async attachPdf(teacherId: string, tutoriaId: string, file: UploadedPdf | undefined): Promise<Tutoria> {
-    const tutoria = await this.tutorias.findOneBy({ id: tutoriaId });
-    if (!tutoria) throw new NotFoundException(TUTORIA_NO_ENCONTRADA);
-    if (tutoria.teacherId !== teacherId) throw new ForbiddenException(TUTORIA_AJENA);
-    await this.requireAssigned(teacherId, tutoria.periodId, tutoria.studentId);
-
-    const period = await this.periods.findOneBy({ id: tutoria.periodId });
-    if (period?.status === PeriodStatus.CERRADO) throw new ConflictException(PERIODO_CERRADO);
-
-    if (!file) throw new BadRequestException(PDF_NO_ADJUNTADO);
-    if (!isPdf(file)) throw new BadRequestException(PDF_NO_VALIDO);
-
-    const previous = tutoria.pdfPath;
-    tutoria.pdfPath = await this.pdfStorage.save(tutoria.id, file.buffer);
+    let previous: string | null = null;
+    let stored: string | null = null;
+    let saved: Tutoria;
     try {
-      const saved = await this.tutorias.save(tutoria);
-      await this.pdfStorage.remove(previous);
-      return saved;
+      saved = await this.tutorias.manager.transaction(async (manager) => {
+        const tutoria = await this.lockOwnTutoria(manager, teacherId, tutoriaId, TUTORIA_AJENA);
+        await this.lockWritePermission(manager, teacherId, tutoria.periodId, tutoria.studentId);
+
+        if (!file) throw new BadRequestException(PDF_NO_ADJUNTADO);
+        if (!isPdf(file)) throw new BadRequestException(PDF_NO_VALIDO);
+
+        previous = tutoria.pdfPath;
+        stored = await this.pdfStorage.save(tutoria.id, file.buffer);
+        // Solo cambia la referencia del PDF: el resto de la tutoría no se reescribe.
+        await manager.update(Tutoria, tutoria.id, { pdfPath: stored });
+        tutoria.pdfPath = stored;
+        return tutoria;
+      });
     } catch (error) {
-      await this.pdfStorage.remove(tutoria.pdfPath);
+      await this.pdfStorage.remove(stored);
       throw error;
     }
+    // Con el cambio ya confirmado, nada referencia el archivo anterior.
+    await this.pdfStorage.remove(previous);
+    return saved;
   }
 
-  async create(teacherId: string, input: CreateTutoriaDto): Promise<Tutoria> {
-    const period = await this.periods.findOneBy({ id: input.periodId });
-    if (!period) throw new NotFoundException(PERIODO_NO_ENCONTRADO);
-    if (period.status === PeriodStatus.CERRADO) throw new ConflictException(PERIODO_CERRADO);
+  create(teacherId: string, input: CreateTutoriaDto): Promise<Tutoria> {
+    const { periodId, studentId, contactNumber } = input;
+    return this.writeUniqueContact(async (manager) => {
+      await this.lockWritePermission(manager, teacherId, periodId, studentId);
 
-    await this.requireAssigned(teacherId, period.id, input.studentId);
+      if (await manager.existsBy(Tutoria, { periodId, studentId, contactNumber })) {
+        throw new ConflictException(CONTACTO_YA_REGISTRADO);
+      }
 
-    if (
-      await this.tutorias.findOneBy({
-        periodId: period.id,
-        studentId: input.studentId,
-        contactNumber: input.contactNumber,
-      })
-    ) {
-      throw new ConflictException(CONTACTO_YA_REGISTRADO);
-    }
-
-    try {
-      return await this.tutorias.save(
-        this.tutorias.create({
-          periodId: period.id,
-          studentId: input.studentId,
+      return manager.save(
+        manager.create(Tutoria, {
+          periodId,
+          studentId,
           teacherId,
-          contactNumber: input.contactNumber,
+          contactNumber,
           date: input.date,
           topic: input.topic,
           durationMinutes: input.durationMinutes,
           summary: input.summary,
         }),
       );
-    } catch (error) {
-      // Dos registros simultáneos del mismo contacto: la restricción única decide.
-      if (isUniqueViolation(error)) {
-        throw new ConflictException(CONTACTO_YA_REGISTRADO);
+    });
+  }
+
+  update(teacherId: string, tutoriaId: string, input: UpdateTutoriaDto): Promise<Tutoria> {
+    return this.writeUniqueContact(async (manager) => {
+      const tutoria = await this.lockOwnTutoria(manager, teacherId, tutoriaId, SOLO_PROPIAS_TUTORIAS);
+      await this.lockWritePermission(manager, teacherId, tutoria.periodId, tutoria.studentId);
+
+      if (input.contactNumber !== undefined && input.contactNumber !== tutoria.contactNumber) {
+        const contactTaken = await manager.existsBy(Tutoria, {
+          periodId: tutoria.periodId,
+          studentId: tutoria.studentId,
+          contactNumber: input.contactNumber,
+        });
+        if (contactTaken) throw new ConflictException(CONTACTO_YA_REGISTRADO);
+        tutoria.contactNumber = input.contactNumber;
       }
+      if (input.date !== undefined) tutoria.date = input.date;
+      if (input.topic !== undefined) tutoria.topic = input.topic;
+      if (input.durationMinutes !== undefined) tutoria.durationMinutes = input.durationMinutes;
+      if (input.summary !== undefined) tutoria.summary = input.summary;
+
+      return manager.save(tutoria);
+    });
+  }
+
+  /** Transacción de escritura; si dos eligen el mismo contacto, la restricción única decide. */
+  private async writeUniqueContact(write: (manager: EntityManager) => Promise<Tutoria>): Promise<Tutoria> {
+    try {
+      return await this.tutorias.manager.transaction(write);
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new ConflictException(CONTACTO_YA_REGISTRADO);
       throw error;
     }
   }
 
-  async update(teacherId: string, tutoriaId: string, input: UpdateTutoriaDto): Promise<Tutoria> {
-    const tutoria = await this.tutorias.findOneBy({ id: tutoriaId });
+  /** Bloquea la tutoría para que sus escrituras ocurran una tras otra, sobre datos vigentes. */
+  private async lockOwnTutoria(
+    manager: EntityManager,
+    teacherId: string,
+    tutoriaId: string,
+    notOwnMessage: string,
+  ): Promise<Tutoria> {
+    const tutoria = await manager.findOne(Tutoria, { where: { id: tutoriaId }, lock: { mode: 'pessimistic_write' } });
     if (!tutoria) throw new NotFoundException(TUTORIA_NO_ENCONTRADA);
-    if (tutoria.teacherId !== teacherId) throw new ForbiddenException(SOLO_PROPIAS_TUTORIAS);
-    await this.requireAssigned(teacherId, tutoria.periodId, tutoria.studentId);
+    if (tutoria.teacherId !== teacherId) throw new ForbiddenException(notOwnMessage);
+    return tutoria;
+  }
 
-    const period = await this.periods.findOneBy({ id: tutoria.periodId });
+  /**
+   * Exige que el docente siga asignado al alumno y que el periodo esté abierto, y bloquea
+   * ambas filas: un cierre o una reasignación simultáneos esperan a que termine la escritura.
+   */
+  private async lockWritePermission(
+    manager: EntityManager,
+    teacherId: string,
+    periodId: string,
+    studentId: string,
+  ): Promise<void> {
+    const lock = { mode: 'pessimistic_read' } as const;
+    const period = await manager.findOne(Period, { where: { id: periodId }, lock });
     if (!period) throw new NotFoundException(PERIODO_NO_ENCONTRADO);
+    const assignment = await manager.findOne(Assignment, { where: { periodId, studentId, teacherId }, lock });
+    if (!assignment) throw new ForbiddenException(ALUMNO_NO_ASIGNADO_A_DOCENTE);
     if (period.status === PeriodStatus.CERRADO) throw new ConflictException(PERIODO_CERRADO);
-
-    if (input.contactNumber !== undefined && input.contactNumber !== tutoria.contactNumber) {
-      const otherTutoriaWithSameContact = await this.tutorias.findOneBy({
-        periodId: tutoria.periodId,
-        studentId: tutoria.studentId,
-        contactNumber: input.contactNumber,
-      });
-      if (otherTutoriaWithSameContact) throw new ConflictException(CONTACTO_YA_REGISTRADO);
-      tutoria.contactNumber = input.contactNumber;
-    }
-    if (input.date !== undefined) tutoria.date = input.date;
-    if (input.topic !== undefined) tutoria.topic = input.topic;
-    if (input.durationMinutes !== undefined) tutoria.durationMinutes = input.durationMinutes;
-    if (input.summary !== undefined) tutoria.summary = input.summary;
-
-    try {
-      return await this.tutorias.save(tutoria);
-    } catch (error) {
-      if (isUniqueViolation(error)) {
-        throw new ConflictException(CONTACTO_YA_REGISTRADO);
-      }
-      throw error;
-    }
   }
 }
