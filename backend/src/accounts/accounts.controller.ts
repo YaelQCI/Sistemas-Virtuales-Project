@@ -19,7 +19,7 @@ import { UsersService } from '../users/users.service';
 import { CreateAccountDto } from './dto/create-account.dto';
 
 export const ID_CUENTA_NO_VALIDO = 'El identificador de la cuenta no es válido';
-export const CUENTA_PROPIA_NO_DESACTIVABLE = 'No puede desactivar su propia cuenta';
+export const OWN_ACCOUNT_DEACTIVATION = 'No puede desactivar su propia cuenta';
 
 /** Datos de una cuenta que se devuelven al cliente, sin el hash de contraseña. */
 export function toAccountView(user: User) {
@@ -52,7 +52,7 @@ export class AccountsController {
     @Req() request: AuthenticatedRequest,
   ) {
     if (id.toLowerCase() === request.user.id) {
-      throw new ConflictException(CUENTA_PROPIA_NO_DESACTIVABLE);
+      throw new ConflictException(OWN_ACCOUNT_DEACTIVATION);
     }
     return toAccountView(await this.users.deactivate(id));
   }

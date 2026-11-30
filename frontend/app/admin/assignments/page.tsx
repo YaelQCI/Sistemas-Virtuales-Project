@@ -16,8 +16,9 @@ import {
 import type { Account } from '../../lib/accounts';
 import { apiRequest } from '../../lib/api';
 import type { Assignment } from '../../lib/assignments';
-import { Period, usePeriodSelection } from '../../lib/periods';
+import { Period, isOpen, usePeriodSelection } from '../../lib/periods';
 import { useApiData } from '../../lib/useApiData';
+import { useSubmit } from '../../lib/useSubmit';
 
 export default function AssignmentsPage() {
   const selection = usePeriodSelection();
@@ -52,7 +53,7 @@ const assignedMessage = ({ studentName, teacherName }: Assignment) =>
   `${teacherName} quedó como docente de ${studentName}.`;
 
 function PeriodAssignments({ period, accounts }: { period: Period; accounts: Account[] }) {
-  const open = period.status === 'abierto';
+  const open = isOpen(period);
   const students = accounts.filter((account) => account.role === 'alumno');
   const teachers = accounts.filter((account) => account.role === 'docente');
   const activeTeachers = teachers.filter((account) => account.active);
@@ -124,27 +125,17 @@ function NewAssignmentForm({
 }) {
   const [studentId, setStudentId] = useState('');
   const [teacherId, setTeacherId] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
+  const { error, message, sending, submit } = useSubmit();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
-    setMessage(null);
-    setSending(true);
-    const result = await apiRequest<Assignment>('/assignments', {
-      method: 'POST',
-      body: { periodId, studentId, teacherId },
-    });
-    setSending(false);
-    if (!result.ok) {
-      setError(result.message);
-      return;
-    }
+    const result = await submit(
+      () => apiRequest<Assignment>('/assignments', { method: 'POST', body: { periodId, studentId, teacherId } }),
+      assignedMessage,
+    );
+    if (!result.ok) return;
     // El docente queda elegido para asignarle varios alumnos seguidos.
     setStudentId('');
-    setMessage(assignedMessage(result.data));
     onSaved();
   }
 
@@ -186,27 +177,20 @@ function AssignmentList({
 }) {
   /** Docente elegido en cada fila, por identificador de asignación. */
   const [chosen, setChosen] = useState<Record<string, string>>({});
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
+  const { error, message, sending, submit } = useSubmit();
 
   async function reassign(assignment: Assignment) {
-    setError(null);
-    setMessage(null);
-    setSending(true);
-    const result = await apiRequest<Assignment>(`/assignments/${assignment.id}`, {
-      method: 'PATCH',
-      body: { teacherId: chosen[assignment.id] },
-    });
-    setSending(false);
+    const result = await submit(
+      () =>
+        apiRequest<Assignment>(`/assignments/${assignment.id}`, {
+          method: 'PATCH',
+          body: { teacherId: chosen[assignment.id] },
+        }),
+      assignedMessage,
+    );
     // También tras un error: la asignación pudo cambiar desde otra sesión.
     onSaved();
-    if (!result.ok) {
-      setError(result.message);
-      return;
-    }
-    setChosen((current) => ({ ...current, [assignment.id]: '' }));
-    setMessage(assignedMessage(result.data));
+    if (result.ok) setChosen((current) => ({ ...current, [assignment.id]: '' }));
   }
 
   return (

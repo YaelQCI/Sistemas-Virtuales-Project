@@ -5,8 +5,16 @@ import { Button, Card, ErrorMessage, Input, Loading, PageTitle, SuccessMessage }
 import { apiRequest } from '../../lib/api';
 import { StudentProfile, StudentProfileInput } from '../../lib/perfil';
 import { useApiData } from '../../lib/useApiData';
+import { useSubmit } from '../../lib/useSubmit';
 
 const SIN_DATO = 'Sin registrar';
+
+/** Valores de los campos del formulario para un perfil guardado. */
+const toForm = ({ matricula, carrera, semestre }: StudentProfile) => ({
+  matricula: matricula ?? '',
+  carrera: carrera ?? '',
+  semestre: semestre?.toString() ?? '',
+});
 
 export default function ProfilePage() {
   const { data, error, loading } = useApiData<StudentProfile>('/student-profile');
@@ -23,30 +31,21 @@ export default function ProfilePage() {
 
 function ProfileEditor({ initial }: { initial: StudentProfile }) {
   const [profile, setProfile] = useState(initial);
-  const [matricula, setMatricula] = useState(initial.matricula ?? '');
-  const [carrera, setCarrera] = useState(initial.carrera ?? '');
-  const [semestre, setSemestre] = useState(initial.semestre?.toString() ?? '');
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
+  const [form, setForm] = useState(() => toForm(initial));
+  const { error, message, sending, submit } = useSubmit();
+
+  const change = (changes: Partial<typeof form>) => setForm((current) => ({ ...current, ...changes }));
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
-    setMessage(null);
-    setSending(true);
-    const body: StudentProfileInput = { matricula, carrera, semestre: Number(semestre) };
-    const result = await apiRequest<StudentProfile>('/student-profile', { method: 'PUT', body });
-    setSending(false);
-    if (!result.ok) {
-      setError(result.message);
-      return;
-    }
+    const body: StudentProfileInput = { ...form, semestre: Number(form.semestre) };
+    const result = await submit(
+      () => apiRequest<StudentProfile>('/student-profile', { method: 'PUT', body }),
+      () => 'Perfil guardado correctamente.',
+    );
+    if (!result.ok) return;
     setProfile(result.data);
-    setMatricula(result.data.matricula ?? '');
-    setCarrera(result.data.carrera ?? '');
-    setSemestre(result.data.semestre?.toString() ?? '');
-    setMessage('Perfil guardado correctamente.');
+    setForm(toForm(result.data));
   }
 
   return (
@@ -73,8 +72,8 @@ function ProfileEditor({ initial }: { initial: StudentProfile }) {
             type="text"
             name="matricula"
             maxLength={20}
-            value={matricula}
-            onChange={(e) => setMatricula(e.target.value)}
+            value={form.matricula}
+            onChange={(e) => change({ matricula: e.target.value })}
             required
           />
           <Input
@@ -82,8 +81,8 @@ function ProfileEditor({ initial }: { initial: StudentProfile }) {
             type="text"
             name="carrera"
             maxLength={150}
-            value={carrera}
-            onChange={(e) => setCarrera(e.target.value)}
+            value={form.carrera}
+            onChange={(e) => change({ carrera: e.target.value })}
             required
           />
           <Input
@@ -93,8 +92,8 @@ function ProfileEditor({ initial }: { initial: StudentProfile }) {
             min={1}
             max={12}
             step={1}
-            value={semestre}
-            onChange={(e) => setSemestre(e.target.value)}
+            value={form.semestre}
+            onChange={(e) => change({ semestre: e.target.value })}
             required
           />
           <ErrorMessage>{error}</ErrorMessage>

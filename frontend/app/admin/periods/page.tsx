@@ -13,7 +13,7 @@ import {
   Table,
 } from '../../components/ui';
 import { apiRequest } from '../../lib/api';
-import type { Period } from '../../lib/periods';
+import { PERIOD_STATUS_LABELS, Period, isOpen } from '../../lib/periods';
 import { useApiData } from '../../lib/useApiData';
 
 type Feedback = { ok: boolean; message: string };
@@ -84,9 +84,9 @@ export default function PeriodsPage() {
                   <td>{period.name}</td>
                   <td className="whitespace-nowrap">{period.startDate}</td>
                   <td className="whitespace-nowrap">{period.endDate}</td>
-                  <td>{period.status === 'abierto' ? 'Abierto' : 'Cerrado'}</td>
+                  <td>{PERIOD_STATUS_LABELS[period.status]}</td>
                   <td>
-                    {period.status === 'abierto' && (
+                    {isOpen(period) && (
                       <Button variant="danger" onClick={() => handleClose(period)} disabled={busy}>
                         Cerrar
                       </Button>

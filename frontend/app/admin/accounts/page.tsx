@@ -17,6 +17,7 @@ import { Account, NewAccount } from '../../lib/accounts';
 import { apiRequest } from '../../lib/api';
 import { ROLES, Role } from '../../lib/roles';
 import { useApiData } from '../../lib/useApiData';
+import { useSubmit } from '../../lib/useSubmit';
 
 export default function AccountsPage() {
   const { data, error, loading, reload } = useApiData<Account[]>('/accounts');
@@ -38,25 +39,18 @@ const EMPTY_ACCOUNT: NewAccount = { email: '', name: '', role: 'alumno', passwor
 
 function NewAccountForm({ onCreated }: { onCreated: () => void }) {
   const [account, setAccount] = useState(EMPTY_ACCOUNT);
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
+  const { error, message, sending, submit } = useSubmit();
 
   const change = (changes: Partial<NewAccount>) => setAccount((current) => ({ ...current, ...changes }));
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
-    setMessage(null);
-    setSending(true);
-    const result = await apiRequest<Account>('/accounts', { method: 'POST', body: account });
-    setSending(false);
-    if (!result.ok) {
-      setError(result.message);
-      return;
-    }
+    const result = await submit(
+      () => apiRequest<Account>('/accounts', { method: 'POST', body: account }),
+      (created) => `Cuenta creada: ${created.email}`,
+    );
+    if (!result.ok) return;
     setAccount(EMPTY_ACCOUNT);
-    setMessage(`Cuenta creada: ${result.data.email}`);
     onCreated();
   }
 
@@ -118,23 +112,15 @@ function NewAccountForm({ onCreated }: { onCreated: () => void }) {
 }
 
 function AccountList({ accounts, onChanged }: { accounts: Account[]; onChanged: () => void }) {
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [sendingId, setSendingId] = useState<string | null>(null);
+  const { error, message, sending, submit } = useSubmit();
 
   async function deactivate(account: Account) {
     if (!window.confirm(`¿Desactivar la cuenta de ${account.name}? No podrá iniciar sesión.`)) return;
-    setError(null);
-    setMessage(null);
-    setSendingId(account.id);
-    const result = await apiRequest<Account>(`/accounts/${account.id}/deactivate`, { method: 'PATCH' });
-    setSendingId(null);
-    if (!result.ok) {
-      setError(result.message);
-      return;
-    }
-    setMessage(`Cuenta desactivada: ${result.data.email}`);
-    onChanged();
+    const result = await submit(
+      () => apiRequest<Account>(`/accounts/${account.id}/deactivate`, { method: 'PATCH' }),
+      (deactivated) => `Cuenta desactivada: ${deactivated.email}`,
+    );
+    if (result.ok) onChanged();
   }
 
   if (accounts.length === 0) return <EmptyState>No hay cuentas registradas.</EmptyState>;
@@ -155,7 +141,7 @@ function AccountList({ accounts, onChanged }: { accounts: Account[]; onChanged: 
                 <Button
                   variant="danger"
                   aria-label={`Desactivar la cuenta de ${account.name}`}
-                  disabled={sendingId !== null}
+                  disabled={sending}
                   onClick={() => deactivate(account)}
                 >
                   Desactivar

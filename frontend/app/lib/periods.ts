@@ -12,6 +12,10 @@ export type Period = {
   status: 'abierto' | 'cerrado';
 };
 
+export const PERIOD_STATUS_LABELS: Record<Period['status'], string> = { abierto: 'Abierto', cerrado: 'Cerrado' };
+
+export const isOpen = (period: Period) => period.status === 'abierto';
+
 /**
  * Periodo que la pantalla está consultando. Mientras no se elija otro es el
  * periodo activo; si no hay ninguno abierto, el más reciente.
@@ -23,7 +27,7 @@ export function usePeriodSelection() {
 
   const periods = data ?? [];
   const period =
-    periods.find((p) => p.id === chosenId) ?? periods.find((p) => p.status === 'abierto') ?? periods[0] ?? null;
+    periods.find((p) => p.id === chosenId) ?? periods.find(isOpen) ?? periods[0] ?? null;
 
   return { periods, period, periodId: period?.id ?? null, selectPeriod, error, loading };
 }

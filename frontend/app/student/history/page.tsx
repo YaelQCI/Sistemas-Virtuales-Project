@@ -3,11 +3,10 @@
 import { useState } from 'react';
 import { PeriodSelect } from '../../components/PeriodSelect';
 import { Button, Card, EmptyState, ErrorMessage, Loading, PageTitle } from '../../components/ui';
-import { apiDownload } from '../../lib/api';
-import { saveBlob } from '../../lib/download';
-import { HistorialAlumno, TutoriaHistorial } from '../../lib/historial';
+import { HistorialAlumno } from '../../lib/historial';
 import { usePeriodSelection } from '../../lib/periods';
 import { useApiData } from '../../lib/useApiData';
+import { usePdfDownload } from '../../lib/usePdfDownload';
 
 export default function HistoryPage() {
   const selection = usePeriodSelection();
@@ -25,22 +24,11 @@ export default function HistoryPage() {
 /** Avance y tutorías del alumno autenticado en un periodo. */
 function PeriodHistory({ periodId }: { periodId: string }) {
   const { data, error, loading } = useApiData<HistorialAlumno>(`/student-history?periodId=${periodId}`);
-  const [downloadError, setDownloadError] = useState<string | null>(null);
-  const [downloading, setDownloading] = useState<string | null>(null);
-
-  async function handleDownload(tutoria: TutoriaHistorial) {
-    if (!tutoria.pdfUrl) return;
-    setDownloadError(null);
-    setDownloading(tutoria.id);
-    const result = await apiDownload(tutoria.pdfUrl);
-    setDownloading(null);
-    if (result.ok) saveBlob(result.data, `tutoria-contacto-${tutoria.contactNumber}.pdf`);
-    else setDownloadError(result.message);
-  }
+  const pdf = usePdfDownload();
 
   return (
     <>
-      <ErrorMessage>{error ?? downloadError}</ErrorMessage>
+      <ErrorMessage>{error ?? pdf.error}</ErrorMessage>
       {loading && <Loading />}
 
       {data && (
@@ -73,10 +61,10 @@ function PeriodHistory({ periodId }: { periodId: string }) {
                     {tutoria.pdfUrl ? (
                       <Button
                         variant="secondary"
-                        onClick={() => handleDownload(tutoria)}
-                        disabled={downloading !== null}
+                        onClick={() => pdf.download(tutoria.id, tutoria.pdfUrl!, tutoria.contactNumber)}
+                        disabled={pdf.downloading !== null}
                       >
-                        {downloading === tutoria.id ? 'Descargando…' : 'Descargar PDF'}
+                        {pdf.downloading === tutoria.id ? 'Descargando…' : 'Descargar PDF'}
                       </Button>
                     ) : (
                       <EmptyState>Sin PDF adjunto</EmptyState>

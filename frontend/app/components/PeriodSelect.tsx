@@ -1,6 +1,6 @@
 'use client';
 
-import type { PeriodSelection } from '../lib/periods';
+import { PERIOD_STATUS_LABELS, PeriodSelection } from '../lib/periods';
 import { EmptyState, ErrorMessage, Loading, Select } from './ui';
 
 /** Selector de periodo. Incluye sus estados de carga, error y sin periodos. */
@@ -15,7 +15,7 @@ export function PeriodSelect({ selection }: { selection: PeriodSelection }) {
     <Select label="Periodo" name="periodId" value={periodId} onChange={(e) => selectPeriod(e.target.value)}>
       {periods.map((period) => (
         <option key={period.id} value={period.id}>
-          {period.name} ({period.status === 'abierto' ? 'activo' : 'cerrado'})
+          {period.name} ({PERIOD_STATUS_LABELS[period.status].toLowerCase()})
         </option>
       ))}
     </Select>

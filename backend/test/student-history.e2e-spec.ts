@@ -118,14 +118,14 @@ describe('Historial del alumno (e2e, API HTTP + PostgreSQL real)', () => {
     await asignar(admin, { periodId: periodoAnterior, studentId: alumnoId, teacherId: docenteId });
     await registrar(docente, tutoriaValida(periodoAnterior, alumnoId, { contactNumber: 1 }));
     await http().post(`/periods/${periodoAnterior}/close`).set('Authorization', `Bearer ${admin}`);
-    const periodoActual = await crearPeriodo(admin, '2027-A');
-    await asignar(admin, { periodId: periodoActual, studentId: alumnoId, teacherId: docenteId });
-    await registrar(docente, tutoriaValida(periodoActual, alumnoId, { contactNumber: 2 }));
+    const activePeriodId = await crearPeriodo(admin, '2027-A');
+    await asignar(admin, { periodId: activePeriodId, studentId: alumnoId, teacherId: docenteId });
+    await registrar(docente, tutoriaValida(activePeriodId, alumnoId, { contactNumber: 2 }));
 
     const response = await consultarHistorial(alumno);
 
     expect(response.status).toBe(200);
-    expect(response.body.periodId).toBe(periodoActual);
+    expect(response.body.periodId).toBe(activePeriodId);
     expect(response.body.avance).toEqual({ contactosCompletados: 1, contactosTotales: 3 });
     expect(response.body.tutorias.map((t: { contactNumber: number }) => t.contactNumber)).toEqual([2]);
   });

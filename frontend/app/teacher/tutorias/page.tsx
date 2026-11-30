@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { PeriodSelect } from '../../components/PeriodSelect';
 import { Card, EmptyState, ErrorMessage, Loading, PageTitle, Select } from '../../components/ui';
-import { usePeriodSelection } from '../../lib/periods';
+import { isOpen, usePeriodSelection } from '../../lib/periods';
 import { TeacherStudent } from '../../lib/tutorias';
 import { useApiData } from '../../lib/useApiData';
 import { StudentTutorias } from './StudentTutorias';
@@ -48,7 +48,7 @@ export default function TutoriasPage() {
           key={`${period.id}:${studentId}`}
           periodId={period.id}
           studentId={studentId}
-          periodOpen={period.status === 'abierto'}
+          periodOpen={isOpen(period)}
         />
       )}
     </>

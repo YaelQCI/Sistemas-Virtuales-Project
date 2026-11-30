@@ -2,9 +2,9 @@
 
 import { ChangeEvent, useState } from 'react';
 import { Button, EmptyState, ErrorMessage, Input, SuccessMessage } from '../../components/ui';
-import { apiDownload, apiRequest } from '../../lib/api';
-import { saveBlob } from '../../lib/download';
+import { apiRequest } from '../../lib/api';
 import { Tutoria } from '../../lib/tutorias';
+import { usePdfDownload } from '../../lib/usePdfDownload';
 
 /** Mismo límite y mensaje que la API; evita subir en vano un archivo grande. */
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
@@ -20,20 +20,19 @@ type Props = {
 export function TutoriaPdf({ tutoria, onUploaded }: Props) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [busy, setBusy] = useState<'download' | 'upload' | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const pdf = usePdfDownload();
+  const busy = uploading || pdf.downloading !== null;
 
-  function start(action: 'download' | 'upload') {
+  function clearMessages() {
     setError('');
     setSuccess('');
-    setBusy(action);
+    pdf.clearError();
   }
 
-  async function handleDownload() {
-    start('download');
-    const result = await apiDownload(`/tutorias/${tutoria.id}/pdf`);
-    setBusy(null);
-    if (result.ok) saveBlob(result.data, `tutoria-contacto-${tutoria.contactNumber}.pdf`);
-    else setError(result.message);
+  function handleDownload() {
+    clearMessages();
+    pdf.download(tutoria.id, `/tutorias/${tutoria.id}/pdf`, tutoria.contactNumber);
   }
 
   async function handleUpload(event: ChangeEvent<HTMLInputElement>) {
@@ -43,16 +42,16 @@ export function TutoriaPdf({ tutoria, onUploaded }: Props) {
     input.value = '';
     if (!file) return;
 
-    start('upload');
+    clearMessages();
     if (file.size > MAX_PDF_BYTES) {
-      setBusy(null);
       setError(PDF_TOO_LARGE);
       return;
     }
+    setUploading(true);
     const body = new FormData();
     body.append('file', file);
     const result = await apiRequest(`/tutorias/${tutoria.id}/pdf`, { method: 'POST', body });
-    setBusy(null);
+    setUploading(false);
     if (!result.ok) {
       setError(result.message);
       return;
@@ -64,8 +63,8 @@ export function TutoriaPdf({ tutoria, onUploaded }: Props) {
   return (
     <div className="space-y-2">
       {tutoria.hasPdf ? (
-        <Button variant="secondary" onClick={handleDownload} disabled={busy !== null}>
-          {busy === 'download' ? 'Descargando…' : 'Descargar PDF'}
+        <Button variant="secondary" onClick={handleDownload} disabled={busy}>
+          {pdf.downloading ? 'Descargando…' : 'Descargar PDF'}
         </Button>
       ) : (
         <EmptyState>Sin PDF adjunto</EmptyState>
@@ -76,11 +75,11 @@ export function TutoriaPdf({ tutoria, onUploaded }: Props) {
           type="file"
           accept="application/pdf,.pdf"
           onChange={handleUpload}
-          disabled={busy !== null}
+          disabled={busy}
         />
       )}
-      {busy === 'upload' && <EmptyState>Subiendo…</EmptyState>}
-      <ErrorMessage>{error}</ErrorMessage>
+      {uploading && <EmptyState>Subiendo…</EmptyState>}
+      <ErrorMessage>{error || pdf.error}</ErrorMessage>
       <SuccessMessage>{success}</SuccessMessage>
     </div>
   );
